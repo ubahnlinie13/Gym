@@ -1,0 +1,2388 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Gym Tracker</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 500: '#10b981', 600: '#059669', accent: '#34d399' },
+                        darkbg: '#0f172a',
+                        darkcard: '#1e293b',
+                        darkborder: '#334155'
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overscroll-behavior-y: none; 
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        input, textarea, select {
+            -webkit-user-select: text !important;
+            user-select: text !important;
+        }
+        ::-webkit-scrollbar { display: none; }
+        
+        .tab-content { display: none; animation: fadeIn 0.18s ease-out; }
+        .tab-content.active { display: block; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .check-circle, .meal-check {
+            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .checked-state {
+            background-color: #10b981 !important;
+            border-color: #10b981 !important;
+            color: #0f172a !important;
+        }
+        .item-checked {
+            opacity: 0.45;
+            text-decoration: line-through;
+        }
+        
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="bg-darkbg min-h-screen pb-28 pt-safe-top">
+
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 bg-darkbg/90 backdrop-blur-lg border-b border-darkborder px-4 py-3">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand-600 to-brand-accent flex items-center justify-center text-darkbg shadow-lg shadow-brand-500/20">
+                    <i class="fa-solid fa-dumbbell text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-lg leading-tight tracking-tight text-white uppercase">Gym Tracker</h1>
+                        <span id="sync-status-dot" onclick="openSettingsModal('data')" title="Supabase Status" class="w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer"></span>
+                    </div>
+                    <p class="text-xs font-medium text-brand-accent" id="current-date-banner">Lädt...</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="openSettingsModal()" title="Einstellungen & Splits" class="h-9 px-3 flex items-center gap-1.5 rounded-full bg-darkcard border border-darkborder text-slate-200 hover:border-brand-500 active:scale-95 transition-all text-xs font-semibold">
+                    <i class="fa-solid fa-sliders text-brand-400"></i>
+                    <span>Setup</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="max-w-md mx-auto px-4 pt-5 pb-6">
+
+        <!-- ================= 1. DASHBOARD TAB ================= -->
+        <section id="tab-heute" class="tab-content active space-y-6">
+            <!-- Hero Widget -->
+            <div class="bg-gradient-to-br from-darkcard to-[#111827] border border-darkborder rounded-3xl p-5 shadow-xl relative overflow-hidden">
+                <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-brand-500/10 rounded-full blur-2xl pointer-events-none"></div>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-brand-accent bg-brand-500/10 px-2.5 py-1 rounded-full border border-brand-500/20" id="dash-day-badge">Tag</span>
+                    <span class="text-[10px] font-semibold text-slate-400 bg-darkbg/60 px-2.5 py-1 rounded-full border border-darkborder/60" id="dash-active-split-badge">Split</span>
+                </div>
+                <h2 class="text-2xl font-black text-white mb-1" id="dash-workout-title">Lädt...</h2>
+                <p class="text-sm text-slate-400" id="dash-workout-desc">...</p>
+            </div>
+
+            <!-- Workout Summary -->
+            <div id="dash-workout-widget" class="space-y-3">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="font-bold text-white"><i class="fa-solid fa-dumbbell text-brand-500 mr-2"></i>Heutiges Workout</h3>
+                    <button onclick="switchTab('workout')" class="text-xs font-semibold text-brand-accent">Zum Training</button>
+                </div>
+                <div id="dash-workout-container" class="space-y-2"></div>
+            </div>
+
+            <!-- Nutrition Summary -->
+            <div id="dash-meals-widget" class="space-y-3 pt-2">
+                <div class="flex items-center justify-between px-1 border-t border-darkborder/50 pt-4">
+                    <h3 class="font-bold text-white"><i class="fa-solid fa-utensils text-amber-400 mr-2"></i>Ausstehende Mahlzeiten</h3>
+                    <button onclick="switchTab('ernaehrung')" class="text-xs font-semibold text-amber-400">Abhaken</button>
+                </div>
+                <div id="dash-meals-container" class="space-y-2"></div>
+            </div>
+
+            <!-- Grocery Summary -->
+            <div id="dash-grocery-widget" class="space-y-3 pt-2 hidden">
+                <div class="flex items-center justify-between px-1 border-t border-darkborder/50 pt-4">
+                    <h3 class="font-bold text-white"><i class="fa-solid fa-basket-shopping text-emerald-400 mr-2"></i>Heutiger Einkauf</h3>
+                    <button onclick="switchTab('einkauf')" class="text-xs font-semibold text-brand-accent">Zur Liste</button>
+                </div>
+                <div id="dash-grocery-container" class="space-y-2"></div>
+            </div>
+
+            <!-- Demnächst Widget -->
+            <div id="dash-upcoming-widget" class="space-y-3 pt-4 border-t border-darkborder/50">
+                <h3 class="font-bold text-white text-sm uppercase tracking-wider text-slate-400"><i class="fa-solid fa-calendar-day text-brand-500 mr-2"></i>Demnächst</h3>
+                <div id="dash-upcoming-container" class="grid grid-cols-2 gap-3"></div>
+            </div>
+        </section>
+
+        <!-- ================= 2. CHECK-IN HISTORIE (KALENDER) TAB ================= -->
+        <section id="tab-kalender" class="tab-content space-y-5">
+            <div class="px-1 flex justify-between items-end">
+                <div>
+                    <h2 class="text-xl font-bold text-white">Check-in-Historie</h2>
+                    <p class="text-xs text-slate-400">Workouts & Ernährung im Monatsblick</p>
+                </div>
+                <div class="flex items-center gap-3 text-[10px] font-semibold text-slate-400 bg-darkcard px-2.5 py-1.5 rounded-xl border border-darkborder">
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-brand-500 inline-block"></span> Gym</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Essen</span>
+                </div>
+            </div>
+
+            <!-- Month Stats Summary -->
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="bg-darkcard border border-darkborder rounded-2xl p-3 text-center">
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Workouts</p>
+                    <p class="text-lg font-black text-brand-400 mt-0.5" id="cal-stat-workouts">0</p>
+                </div>
+                <div class="bg-darkcard border border-darkborder rounded-2xl p-3 text-center">
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Essen 100%</p>
+                    <p class="text-lg font-black text-amber-400 mt-0.5" id="cal-stat-meals">0</p>
+                </div>
+                <div class="bg-darkcard border border-darkborder rounded-2xl p-3 text-center">
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Perfekte Tage</p>
+                    <p class="text-lg font-black text-white mt-0.5" id="cal-stat-perfect">0</p>
+                </div>
+            </div>
+
+            <!-- Calendar Card -->
+            <div class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg space-y-4">
+                <div class="flex items-center justify-between px-1">
+                    <button onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-full bg-darkbg border border-darkborder flex items-center justify-center text-slate-300 active:scale-90 transition-transform">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <h3 class="font-extrabold text-sm tracking-wider uppercase text-white" id="cal-month-label">NOV. 2026</h3>
+                    <button onclick="changeCalendarMonth(1)" class="w-9 h-9 rounded-full bg-darkbg border border-darkborder flex items-center justify-center text-slate-300 active:scale-90 transition-transform">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-500 pt-1">
+                    <div>MO.</div><div>DI.</div><div>MI.</div><div>DO.</div><div>FR.</div><div>SA.</div><div>SO.</div>
+                </div>
+
+                <div id="cal-days-grid" class="grid grid-cols-7 gap-y-2 text-center"></div>
+            </div>
+
+            <!-- Selected Day Detail Card -->
+            <div id="cal-day-detail" class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg space-y-3">
+                <div class="flex justify-between items-center border-b border-darkborder/60 pb-2.5">
+                    <div>
+                        <h4 class="font-bold text-white text-sm" id="cal-detail-date">Tagesdetails</h4>
+                        <p class="text-[11px] text-slate-400" id="cal-detail-split-info">Tippe auf einen Tag im Kalender</p>
+                    </div>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-darkbg border border-darkborder text-brand-400" id="cal-detail-cals">0 kcal</span>
+                </div>
+                <div id="cal-detail-body" class="space-y-3 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- ================= 3. WORKOUT TAB ================= -->
+        <section id="tab-workout" class="tab-content space-y-5">
+            <div class="px-1 flex justify-between items-end">
+                <div>
+                    <h2 class="text-xl font-bold text-white" id="workout-split-name">Trainingsplan</h2>
+                    <p class="text-xs text-slate-400" id="workout-day-subtitle">Hypertrophie</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="openSettingsModal('splits')" class="text-xs font-semibold text-slate-300 bg-darkcard border border-darkborder px-2.5 py-1 rounded-lg active:scale-95">
+                        <i class="fa-solid fa-pen text-[10px] mr-1 text-brand-400"></i>Split
+                    </button>
+                    <div class="text-xs font-bold text-brand-accent bg-brand-500/10 px-2.5 py-1 rounded-lg border border-brand-500/20" id="workout-progress">0%</div>
+                </div>
+            </div>
+
+            <!-- Day Selector (Mon - Sun) -->
+            <div class="grid grid-cols-7 gap-1.5">
+                <button onclick="renderWorkoutTab(0)" data-day-idx="0" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Mo</button>
+                <button onclick="renderWorkoutTab(1)" data-day-idx="1" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Di</button>
+                <button onclick="renderWorkoutTab(2)" data-day-idx="2" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Mi</button>
+                <button onclick="renderWorkoutTab(3)" data-day-idx="3" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Do</button>
+                <button onclick="renderWorkoutTab(4)" data-day-idx="4" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Fr</button>
+                <button onclick="renderWorkoutTab(5)" data-day-idx="5" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Sa</button>
+                <button onclick="renderWorkoutTab(6)" data-day-idx="6" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">So</button>
+            </div>
+
+            <!-- Workout List -->
+            <div class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg space-y-4">
+                <div id="workout-tab-container" class="space-y-3.5"></div>
+            </div>
+            <p class="text-[10px] text-center text-slate-500 px-4">Tippe auf <i class="fa-solid fa-clock-rotate-left text-brand-400"></i> bei einer Übung für deine komplette Progress-Historie.</p>
+        </section>
+
+        <!-- ================= 4. EINKAUF TAB ================= -->
+        <section id="tab-einkauf" class="tab-content space-y-5">
+            <div class="px-1 flex justify-between items-end">
+                <div>
+                    <h2 class="text-xl font-bold text-white">Einkaufslisten</h2>
+                    <p class="text-xs text-slate-400">Budget: ~170€ / Monat (~40€ / Woche)</p>
+                </div>
+                <button onclick="openSettingsModal('groceries')" class="text-xs font-semibold text-slate-300 bg-darkcard border border-darkborder px-2.5 py-1 rounded-lg active:scale-95">
+                    <i class="fa-solid fa-pen text-[10px] mr-1 text-brand-400"></i>Bearbeiten
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="renderGroceryTab('montag')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Montag</button>
+                <button onclick="renderGroceryTab('freitag')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Freitag</button>
+                <button onclick="renderGroceryTab('vorrat')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-box-open"></i> Monat</button>
+            </div>
+
+            <div class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg">
+                <div class="flex justify-between items-center mb-4 pb-3 border-b border-darkborder">
+                    <h3 class="font-bold text-white" id="grocery-list-title">Montags-Einkauf</h3>
+                </div>
+                <div id="grocery-list-container" class="space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- ================= 5. ERNÄHRUNG TAB ================= -->
+        <section id="tab-ernaehrung" class="tab-content space-y-5">
+            <div class="px-1 flex justify-between items-end">
+                <div>
+                    <h2 class="text-xl font-bold text-white">Meal Plan</h2>
+                    <button onclick="openSettingsModal('meals')" class="text-[11px] font-semibold text-brand-400 mt-0.5 flex items-center gap-1">
+                        <i class="fa-solid fa-pen text-[9px]"></i> Mahlzeiten anpassen
+                    </button>
+                </div>
+                <div class="text-right">
+                    <p class="text-lg font-black text-brand-500" id="nutrition-total-cals">2.820 <span class="text-xs font-medium text-slate-400">kcal</span></p>
+                    <p class="text-xs font-bold text-brand-accent" id="nutrition-total-protein">185g <span class="text-[10px] font-normal text-slate-400">Protein</span></p>
+                </div>
+            </div>
+
+            <!-- Live Progress Bar -->
+            <div class="bg-darkcard border border-darkborder rounded-2xl p-3.5 space-y-2">
+                <div class="flex justify-between items-center text-xs font-semibold">
+                    <span class="text-slate-300"><i class="fa-solid fa-chart-simple text-brand-500 mr-1.5"></i>Tages-Fortschritt</span>
+                    <span class="text-brand-accent" id="nutrition-progress-text">0 / 2.820 kcal</span>
+                </div>
+                <div class="w-full h-2.5 bg-darkbg rounded-full overflow-hidden border border-darkborder/50">
+                    <div id="nutrition-progress-bar" class="h-full bg-gradient-to-r from-brand-600 to-brand-accent transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between items-center text-[11px] text-slate-400 pt-0.5">
+                    <span id="nutrition-protein-text">Protein: 0g / 185g</span>
+                    <span id="nutrition-percent-text">0%</span>
+                </div>
+            </div>
+
+            <!-- Meal List with Checkboxes -->
+            <div id="nutrition-list-container" class="space-y-3"></div>
+        </section>
+
+    </main>
+
+    <!-- RECIPE MODAL -->
+    <div id="recipe-modal" class="fixed inset-0 z-50 hidden bg-darkbg/90 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity opacity-0 duration-200">
+        <div class="bg-darkcard border border-darkborder rounded-3xl p-5 shadow-2xl w-full max-w-sm transform scale-95 transition-transform duration-200" id="recipe-modal-content">
+            <div class="flex justify-between items-center mb-4 pb-3 border-b border-darkborder/50">
+                <h3 class="font-bold text-lg text-white flex items-center"><i class="fa-solid fa-utensils text-brand-500 mr-2"></i> <span id="recipe-modal-title">Rezept</span></h3>
+                <button onclick="closeRecipeModal()" class="w-8 h-8 rounded-full bg-darkbg border border-darkborder text-slate-400 hover:text-white flex items-center justify-center active:scale-90 transition-all">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="text-sm text-slate-300 space-y-3 max-h-[65vh] overflow-y-auto scrollbar-none" id="recipe-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- EXERCISE PROGRESS HISTORY MODAL -->
+    <div id="history-modal" class="fixed inset-0 z-50 hidden bg-darkbg/90 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity opacity-0 duration-200">
+        <div class="bg-darkcard border border-darkborder rounded-3xl p-5 shadow-2xl w-full max-w-sm transform scale-95 transition-transform duration-200" id="history-modal-content">
+            <div class="flex justify-between items-center mb-3 pb-3 border-b border-darkborder/50">
+                <div class="min-w-0 pr-2">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-brand-400">Progress Historie</p>
+                    <h3 class="font-extrabold text-base text-white truncate" id="history-modal-title">Übung</h3>
+                </div>
+                <button onclick="closeHistoryModal()" class="w-8 h-8 rounded-full bg-darkbg border border-darkborder text-slate-400 hover:text-white flex items-center justify-center active:scale-90 transition-all shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="history-modal-summary" class="grid grid-cols-3 gap-2 mb-3"></div>
+            <div class="space-y-2 max-h-[55vh] overflow-y-auto scrollbar-none" id="history-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- ================= SETTINGS & CUSTOMIZER MODAL ================= -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-darkbg flex flex-col overflow-hidden">
+        <!-- Settings Header -->
+        <div class="bg-darkbg/95 backdrop-blur-lg border-b border-darkborder px-4 py-3 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-brand-500/15 text-brand-400 flex items-center justify-center">
+                    <i class="fa-solid fa-sliders"></i>
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-base text-white">Gym Tracker Setup</h2>
+                    <p class="text-[10px] text-slate-400" id="settings-sync-subtitle">Supabase Cloud Sync</p>
+                </div>
+            </div>
+            <button onclick="closeSettingsModal()" class="px-3 py-1.5 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95 transition-transform">
+                Fertig
+            </button>
+        </div>
+
+        <!-- Settings Sub-Navigation -->
+        <div class="bg-darkcard/50 border-b border-darkborder px-3 py-2 shrink-0">
+            <div class="max-w-md mx-auto grid grid-cols-6 gap-1">
+                <button onclick="switchSettingsTab('splits')" id="stab-splits" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-brand-600 text-white transition-colors">Splits</button>
+                <button onclick="switchSettingsTab('templates')" id="stab-templates" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Tage</button>
+                <button onclick="switchSettingsTab('exercises')" id="stab-exercises" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Übungen</button>
+                <button onclick="switchSettingsTab('meals')" id="stab-meals" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Essen</button>
+                <button onclick="switchSettingsTab('groceries')" id="stab-groceries" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Einkauf</button>
+                <button onclick="switchSettingsTab('data')" id="stab-data" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Sync</button>
+            </div>
+        </div>
+
+        <!-- Settings Body -->
+        <div class="flex-1 overflow-y-auto px-4 py-5 pb-24">
+            <div class="max-w-md mx-auto space-y-6" id="settings-body"></div>
+        </div>
+    </div>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-darkbg/95 backdrop-blur-xl border-t border-darkborder pb-safe pt-2">
+        <div class="max-w-md mx-auto grid grid-cols-5 px-1 pb-2">
+            <button onclick="switchTab('heute')" id="nav-heute" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-brand-500 font-semibold transition-all">
+                <i class="fa-solid fa-bolt text-lg mb-1"></i>
+                <span class="text-[9px]">Heute</span>
+            </button>
+            <button onclick="switchTab('kalender')" id="nav-kalender" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
+                <i class="fa-solid fa-calendar-check text-lg mb-1"></i>
+                <span class="text-[9px]">Historie</span>
+            </button>
+            <button onclick="switchTab('workout')" id="nav-workout" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
+                <i class="fa-solid fa-dumbbell text-lg mb-1"></i>
+                <span class="text-[9px]">Workout</span>
+            </button>
+            <button onclick="switchTab('einkauf')" id="nav-einkauf" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
+                <i class="fa-solid fa-basket-shopping text-lg mb-1"></i>
+                <span class="text-[9px]">Einkauf</span>
+            </button>
+            <button onclick="switchTab('ernaehrung')" id="nav-ernaehrung" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
+                <i class="fa-solid fa-utensils text-lg mb-1"></i>
+                <span class="text-[9px]">Ernährung</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- JAVASCRIPT LOGIC (GYM TRACKER + SUPABASE SYNC + EXERCISE PROGRESS HISTORY) -->
+    <script>
+        // =========================================================================
+        // SUPABASE KONFIGURATION (Project URL & Publishable Key fertig integriert)
+        // =========================================================================
+        const DEFAULT_SUPABASE_URL = 'https://ehplbfzzupkptmhuuuyq.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fUE6L92ScgmIK2gHGRsSWw_9sA64XXf';
+        const SB_URL_STORAGE_KEY = 'gym_tracker_supabase_url';
+
+        const STORAGE_KEY = 'gym_tracker_v5_cache';
+        const DAY_NAMES_MON_FIRST = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+        const MONTH_NAMES_SHORT = ['JAN.', 'FEB.', 'MÄR.', 'APR.', 'MAI', 'JUN.', 'JUL.', 'AUG.', 'SEP.', 'OKT.', 'NOV.', 'DEZ.'];
+
+        let supabaseClient = null;
+        let supabaseConnected = false;
+        let supabaseLastError = '';
+
+        function getSupabaseUrl() {
+            const saved = localStorage.getItem(SB_URL_STORAGE_KEY);
+            return (saved && saved.trim()) ? saved.trim() : DEFAULT_SUPABASE_URL;
+        }
+
+        function initSupabaseClient() {
+            const url = getSupabaseUrl();
+            if (!url || !window.supabase) {
+                supabaseClient = null;
+                supabaseConnected = false;
+                updateSyncBadge();
+                return false;
+            }
+            try {
+                supabaseClient = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
+                return true;
+            } catch (e) {
+                supabaseLastError = e.message;
+                supabaseClient = null;
+                supabaseConnected = false;
+                updateSyncBadge();
+                return false;
+            }
+        }
+
+        function updateSyncBadge() {
+            const dot = document.getElementById('sync-status-dot');
+            const sub = document.getElementById('settings-sync-subtitle');
+            if (!dot) return;
+            if (supabaseConnected) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-brand-500 cursor-pointer shadow-sm shadow-brand-500/50';
+                dot.title = 'Supabase verbunden';
+                if (sub) sub.innerText = 'Supabase Cloud: Verbunden';
+            } else if (getSupabaseUrl()) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 cursor-pointer';
+                dot.title = 'Supabase Verbindungsfehler';
+                if (sub) sub.innerText = 'Supabase: Fehler (Setup -> Sync prüfen)';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer';
+                dot.title = 'Lokal aktiv - Project URL unter Setup -> Sync eintragen';
+                if (sub) sub.innerText = 'Lokal aktiv · Project URL fehlt';
+            }
+        }
+
+        function getMonFirstDayIndex(dateObj) {
+            const d = dateObj.getDay();
+            return d === 0 ? 6 : d - 1;
+        }
+
+        function formatDateISO(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function generateId(prefix) {
+            return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+        }
+
+        // --- DEFAULT SEED DATA ---
+        function getDefaultDatabase() {
+            return {
+                activeSplitId: 'split_default_5day',
+                exercises: [
+                    { id: 'ex_1', name: 'Lat Pulldown', weight: 105, sets: 3, reps: 10 },
+                    { id: 'ex_2', name: 'Incline Bench Press', weight: 50, sets: 3, reps: 8 },
+                    { id: 'ex_3', name: 'T-Bar Row (breit)', weight: 75, sets: 3, reps: 10 },
+                    { id: 'ex_4', name: 'Butterfly / Pec Deck', weight: 60, sets: 3, reps: 12 },
+                    { id: 'ex_5', name: 'Seated Row (eng)', weight: 85, sets: 3, reps: 10 },
+                    { id: 'ex_6', name: 'Seitheben', weight: 15, sets: 3, reps: 15 },
+                    { id: 'ex_7', name: 'Overhead Triceps Ext.', weight: 45, sets: 3, reps: 12 },
+                    { id: 'ex_8', name: 'Bicep Curls', weight: 30, sets: 3, reps: 10 },
+                    { id: 'ex_9', name: 'Triceps Pushdowns', weight: 40, sets: 3, reps: 12 },
+                    { id: 'ex_10', name: 'Hammer Curls', weight: 15, sets: 3, reps: 12 },
+                    { id: 'ex_11', name: 'Reverse Butterfly', weight: 45, sets: 2, reps: 15 },
+                    { id: 'ex_12', name: 'Beinpresse', weight: 181, sets: 3, reps: 10 },
+                    { id: 'ex_13', name: 'Beinstrecker', weight: 75, sets: 3, reps: 12 },
+                    { id: 'ex_14', name: 'Beinbeuger', weight: 85, sets: 3, reps: 12 },
+                    { id: 'ex_15', name: 'Wadenheben', weight: 181, sets: 3, reps: 15 }
+                ],
+                exerciseHistory: [],
+                workoutTemplates: [
+                    {
+                        id: 'tpl_chest_back',
+                        name: 'Brust & Rücken',
+                        description: 'Heavy Compound Focus',
+                        exerciseIds: ['ex_1', 'ex_2', 'ex_3', 'ex_4', 'ex_5']
+                    },
+                    {
+                        id: 'tpl_shoulders_arms',
+                        name: 'Schultern & Arme',
+                        description: 'Supersatz-System',
+                        exerciseIds: ['ex_6', 'ex_7', 'ex_8', 'ex_9', 'ex_10', 'ex_11']
+                    },
+                    {
+                        id: 'tpl_legs',
+                        name: 'Legs',
+                        description: 'Unterkörper Fokus',
+                        exerciseIds: ['ex_12', 'ex_13', 'ex_14', 'ex_15']
+                    }
+                ],
+                splits: [
+                    {
+                        id: 'split_default_5day',
+                        name: '5-Tage Hypertrophie',
+                        schedule: [
+                            'tpl_chest_back',
+                            'tpl_shoulders_arms',
+                            'tpl_legs',
+                            'tpl_chest_back',
+                            'tpl_shoulders_arms',
+                            null,
+                            null
+                        ]
+                    }
+                ],
+                meals: [
+                    {
+                        id: 'meal_1',
+                        title: 'Anabol-Shake (Ohne Banane)',
+                        desc: '85g Haferflocken + 30g Whey + 450ml Milch + 35g Erdnussmus + 50g Beeren',
+                        kcal: 880,
+                        protein: 58,
+                        recipe: `Zutaten:
+• 85g Haferflocken (zart)
+• 30g Whey Protein
+• 450ml Milch (1,5%)
+• 35g Erdnussmus (100%)
+• 50g TK-Beerenmischung
+• 5g Kreatin-Monohydrat
+
+Zubereitung:
+1. Trockene Haferflocken zuerst 20 Sek. alleine zu feinem Mehl mixen (keine Stückchen!).
+2. Milch, Whey, Erdnussmus, Beeren & Kreatin dazugeben.
+3. 45 Sek. cremig pürieren.`
+                    },
+                    {
+                        id: 'meal_2',
+                        title: 'Frühstück / Toast',
+                        desc: '3 Scheiben Vollkornbrot mit Butter / Erdnussmus',
+                        kcal: 350,
+                        protein: 10,
+                        recipe: `Zutaten:
+• 3 Scheiben Vollkornbrot (~150g)
+• 15g Butter oder Frischkäse / Erdnussmus
+
+Zubereitung:
+Goldbraun toasten und gleichmäßig bestreichen.`
+                    },
+                    {
+                        id: 'meal_3',
+                        title: 'Mittagessen (Hähnchen-Reis / HelloFresh)',
+                        desc: 'Mo/Mi/Fr: HelloFresh (~850 kcal) | Di/Do/Sa/So: Gebratener Hähnchen-Reis mit 3 Eiern',
+                        kcal: 1020,
+                        protein: 70,
+                        recipe: `Pro Portion (1/4 Batch Prep):
+• 250g Hähnchenbrustfilet
+• 150g Reis (Rohgewicht)
+• 3 ganze Eier
+• 125g TK-Gemüsemix
+• 15g Olivenöl + Sojasauce
+
+Batch-Prep (4 Portionen):
+1. 600g Reis kochen & abkühlen lassen.
+2. 1kg Hähnchen gewürfelt scharf anbraten.
+3. 12 Eier als Rührei braten.
+4. 500g Gemüse + kalten Reis mit Öl anbraten, alles mit Sojasauce mischen & auf 4 Dosen aufteilen.`
+                    },
+                    {
+                        id: 'meal_4',
+                        title: 'Protein-Quark-Bowl',
+                        desc: '300g Magerquark + 1 Apfel + 20g Mandeln + Honig',
+                        kcal: 570,
+                        protein: 47,
+                        recipe: `Zutaten:
+• 300g Magerquark
+• 1 großer Apfel (~150g, gewürfelt)
+• 20g Mandeln / Walnüsse
+• 15g Honig oder Flavour Drops + Zimt
+• 60–80ml Sprudelwasser
+
+Zubereitung:
+Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig toppen.`
+                    }
+                ],
+                groceries: {
+                    montag: {
+                        title: 'Montags-Einkauf (Prep Woche)',
+                        items: [
+                            { id: 'gm_1', label: '1x Eier (10er oder 30er Tray)' },
+                            { id: 'gm_2', label: '1x Vollkornbrot' },
+                            { id: 'gm_3', label: '2x Magerquark (je 500g)' },
+                            { id: 'gm_4', label: '2L Milch (1,5%)' },
+                            { id: 'gm_5', label: '1x Hähnchenbrust (1kg Packung)' },
+                            { id: 'gm_6', label: '1x TK-Gemüsemix (750g)' },
+                            { id: 'gm_7', label: 'TK-Beerenmischung & Äpfel' }
+                        ]
+                    },
+                    freitag: {
+                        title: 'Freitags-Einkauf (Wochenende)',
+                        items: [
+                            { id: 'gf_1', label: '1x Eier (10er - Puffer)' },
+                            { id: 'gf_2', label: '2x Magerquark (je 500g)' },
+                            { id: 'gf_3', label: '1L Milch (1,5%)' },
+                            { id: 'gf_4', label: '1x TK-Gemüsemix (750g)' },
+                            { id: 'gf_5', label: 'Äpfel' }
+                        ]
+                    },
+                    vorrat: {
+                        title: 'Monats-Vorrat (~50€ einmalig)',
+                        items: [
+                            { id: 'gv_1', label: 'Reis (5kg Sack)' },
+                            { id: 'gv_2', label: 'Haferflocken (zart, 8x 500g)' },
+                            { id: 'gv_3', label: '100% Erdnussmus (1kg Glas)' },
+                            { id: 'gv_4', label: 'Nüsse (Mandeln/Erdnüsse 1,2kg)' },
+                            { id: 'gv_5', label: 'Whey Protein (1kg)' },
+                            { id: 'gv_6', label: 'Kreatin Monohydrat (500g)' },
+                            { id: 'gv_7', label: 'Elektrolyte-Pulver' }
+                        ]
+                    }
+                },
+                dailyLogs: {},
+                monthlyGroceryMonth: '',
+                monthlyGroceryChecks: {}
+            };
+        }
+
+        let db = getDefaultDatabase();
+        const todayObj = new Date();
+        const todayISO = formatDateISO(todayObj);
+        const todayMonIdx = getMonFirstDayIndex(todayObj);
+        const currentMonthKey = `${todayObj.getFullYear()}-${todayObj.getMonth()}`;
+
+        let activeWorkoutDayIdx = todayMonIdx;
+        let activeGroceryTab = (todayMonIdx === 4) ? 'freitag' : 'montag';
+        let calViewYear = todayObj.getFullYear();
+        let calViewMonth = todayObj.getMonth();
+        let selectedCalDateISO = todayISO;
+        let currentSettingsTab = 'splits';
+
+        // --- LOCAL CACHE + SUPABASE CLOUD SYNC ENGINE ---
+        function saveLocalCache() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        }
+
+        function loadLocalCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    db = { ...getDefaultDatabase(), ...parsed };
+                }
+                if (!Array.isArray(db.exerciseHistory)) db.exerciseHistory = [];
+                if (db.monthlyGroceryMonth !== currentMonthKey) {
+                    db.monthlyGroceryMonth = currentMonthKey;
+                    db.monthlyGroceryChecks = {};
+                }
+                ensureTodayLog();
+                saveLocalCache();
+            } catch (err) {
+                console.error('Cache load error:', err);
+                db = getDefaultDatabase();
+                ensureTodayLog();
+                saveLocalCache();
+            }
+        }
+
+        async function syncFromSupabase() {
+            if (!initSupabaseClient()) return false;
+            try {
+                const [
+                    exRes,
+                    tplRes,
+                    splitRes,
+                    mealRes,
+                    grocRes,
+                    logsRes,
+                    stateRes,
+                    histRes
+                ] = await Promise.all([
+                    supabaseClient.from('exercises').select('*').order('created_at', { ascending: true }),
+                    supabaseClient.from('workout_templates').select('*').order('created_at', { ascending: true }),
+                    supabaseClient.from('splits').select('*').order('created_at', { ascending: true }),
+                    supabaseClient.from('meals').select('*').order('sort_order', { ascending: true }),
+                    supabaseClient.from('groceries').select('*').order('sort_order', { ascending: true }),
+                    supabaseClient.from('daily_logs').select('*'),
+                    supabaseClient.from('app_state').select('*').eq('id', 1).maybeSingle(),
+                    supabaseClient.from('exercise_history').select('*').order('date_iso', { ascending: false })
+                ]);
+
+                if (exRes.error) throw exRes.error;
+
+                if (exRes.data && exRes.data.length > 0) {
+                    db.exercises = exRes.data.map(r => ({
+                        id: r.id,
+                        name: r.name,
+                        weight: Number(r.weight),
+                        sets: Number(r.sets),
+                        reps: Number(r.reps)
+                    }));
+                }
+
+                if (tplRes.data && tplRes.data.length > 0) {
+                    db.workoutTemplates = tplRes.data.map(r => ({
+                        id: r.id,
+                        name: r.name,
+                        description: r.description || '',
+                        exerciseIds: Array.isArray(r.exercise_ids) ? r.exercise_ids : []
+                    }));
+                }
+
+                if (splitRes.data && splitRes.data.length > 0) {
+                    db.splits = splitRes.data.map(r => ({
+                        id: r.id,
+                        name: r.name,
+                        schedule: Array.isArray(r.schedule) ? r.schedule : [null, null, null, null, null, null, null]
+                    }));
+                }
+
+                if (mealRes.data && mealRes.data.length > 0) {
+                    db.meals = mealRes.data.map(r => ({
+                        id: r.id,
+                        title: r.title,
+                        desc: r.description || '',
+                        kcal: Number(r.kcal) || 0,
+                        protein: Number(r.protein) || 0,
+                        recipe: r.recipe || ''
+                    }));
+                }
+
+                if (grocRes.data && grocRes.data.length > 0) {
+                    const grouped = {
+                        montag: { title: 'Montags-Einkauf (Prep Woche)', items: [] },
+                        freitag: { title: 'Freitags-Einkauf (Wochenende)', items: [] },
+                        vorrat: { title: 'Monats-Vorrat (~50€ einmalig)', items: [] }
+                    };
+                    grocRes.data.forEach(r => {
+                        if (grouped[r.category]) {
+                            grouped[r.category].items.push({ id: r.id, label: r.label });
+                        }
+                    });
+                    db.groceries = grouped;
+                }
+
+                if (logsRes.data) {
+                    const mappedLogs = {};
+                    logsRes.data.forEach(r => {
+                        mappedLogs[r.date_iso] = {
+                            completedMeals: r.completed_meals || [],
+                            completedSets: r.completed_sets || {},
+                            groceryChecks: r.grocery_checks || {},
+                            splitId: r.split_id || null,
+                            templateId: r.template_id || null
+                        };
+                    });
+                    db.dailyLogs = { ...db.dailyLogs, ...mappedLogs };
+                }
+
+                if (stateRes.data) {
+                    if (stateRes.data.active_split_id) db.activeSplitId = stateRes.data.active_split_id;
+                    if (stateRes.data.monthly_grocery_month === currentMonthKey) {
+                        db.monthlyGroceryMonth = currentMonthKey;
+                        db.monthlyGroceryChecks = stateRes.data.monthly_grocery_checks || {};
+                    }
+                }
+
+                if (!histRes.error && histRes.data) {
+                    db.exerciseHistory = histRes.data.map(r => ({
+                        id: r.id,
+                        exercise_id: r.exercise_id,
+                        date_iso: r.date_iso,
+                        weight: Number(r.weight),
+                        sets: Number(r.sets),
+                        reps: Number(r.reps)
+                    }));
+                }
+
+                supabaseConnected = true;
+                supabaseLastError = '';
+                ensureTodayLog();
+                saveLocalCache();
+                updateSyncBadge();
+                return true;
+            } catch (err) {
+                console.warn('Supabase sync warning:', err.message);
+                supabaseConnected = false;
+                supabaseLastError = err.message;
+                updateSyncBadge();
+                return false;
+            }
+        }
+
+        // Targeted Supabase Upserts / Deletes (fire-and-forget + local cache)
+        async function sbUpsertExercise(ex) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('exercises').upsert({
+                id: ex.id,
+                name: ex.name,
+                weight: ex.weight,
+                sets: ex.sets,
+                reps: ex.reps
+            });
+        }
+
+        async function sbDeleteExercise(exId) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('exercises').delete().eq('id', exId);
+        }
+
+        async function sbUpsertHistoryEntry(entry) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('exercise_history').upsert({
+                id: entry.id,
+                exercise_id: entry.exercise_id,
+                date_iso: entry.date_iso,
+                weight: entry.weight,
+                sets: entry.sets,
+                reps: entry.reps
+            });
+        }
+
+        async function sbUpsertTemplate(tpl) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('workout_templates').upsert({
+                id: tpl.id,
+                name: tpl.name,
+                description: tpl.description || '',
+                exercise_ids: tpl.exerciseIds || []
+            });
+        }
+
+        async function sbDeleteTemplate(tplId) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('workout_templates').delete().eq('id', tplId);
+        }
+
+        async function sbUpsertSplit(split) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('splits').upsert({
+                id: split.id,
+                name: split.name,
+                schedule: split.schedule
+            });
+        }
+
+        async function sbDeleteSplit(splitId) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('splits').delete().eq('id', splitId);
+        }
+
+        async function sbUpsertMeal(meal, sortOrder) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('meals').upsert({
+                id: meal.id,
+                title: meal.title,
+                description: meal.desc || '',
+                kcal: meal.kcal,
+                protein: meal.protein,
+                recipe: meal.recipe || '',
+                sort_order: sortOrder
+            });
+        }
+
+        async function sbDeleteMeal(mealId) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('meals').delete().eq('id', mealId);
+        }
+
+        async function sbUpsertGrocery(category, item, sortOrder) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('groceries').upsert({
+                id: item.id,
+                category,
+                label: item.label,
+                sort_order: sortOrder
+            });
+        }
+
+        async function sbDeleteGrocery(itemId) {
+            if (!supabaseClient) return;
+            await supabaseClient.from('groceries').delete().eq('id', itemId);
+        }
+
+        async function sbUpsertDailyLog(dateISO) {
+            if (!supabaseClient || !db.dailyLogs[dateISO]) return;
+            const log = db.dailyLogs[dateISO];
+            await supabaseClient.from('daily_logs').upsert({
+                date_iso: dateISO,
+                completed_meals: log.completedMeals || [],
+                completed_sets: log.completedSets || {},
+                grocery_checks: log.groceryChecks || {},
+                split_id: log.splitId || null,
+                template_id: log.templateId || null
+            });
+        }
+
+        async function sbUpsertAppState() {
+            if (!supabaseClient) return;
+            await supabaseClient.from('app_state').upsert({
+                id: 1,
+                active_split_id: db.activeSplitId,
+                monthly_grocery_month: db.monthlyGroceryMonth,
+                monthly_grocery_checks: db.monthlyGroceryChecks
+            });
+        }
+
+        // Record Exercise Progress Snapshot (1 entry per exercise per date, updated live on changes)
+        function recordExerciseHistorySnapshot(ex) {
+            if (!ex) return;
+            const existingIdx = db.exerciseHistory.findIndex(
+                h => h.exercise_id === ex.id && h.date_iso === todayISO
+            );
+            let entry;
+            if (existingIdx > -1) {
+                entry = db.exerciseHistory[existingIdx];
+                entry.weight = ex.weight;
+                entry.sets = ex.sets;
+                entry.reps = ex.reps;
+            } else {
+                entry = {
+                    id: `${ex.id}_${todayISO}`,
+                    exercise_id: ex.id,
+                    date_iso: todayISO,
+                    weight: ex.weight,
+                    sets: ex.sets,
+                    reps: ex.reps
+                };
+                db.exerciseHistory.unshift(entry);
+            }
+            sbUpsertHistoryEntry(entry);
+        }
+
+        function ensureTodayLog() {
+            if (!db.dailyLogs[todayISO]) {
+                const activeSplit = getActiveSplit();
+                const tplId = activeSplit ? activeSplit.schedule[todayMonIdx] : null;
+                db.dailyLogs[todayISO] = {
+                    completedMeals: [],
+                    completedSets: {},
+                    groceryChecks: {},
+                    splitId: activeSplit ? activeSplit.id : null,
+                    templateId: tplId
+                };
+            }
+        }
+
+        function getLogForDate(dateISO) {
+            if (dateISO === todayISO) {
+                ensureTodayLog();
+                return db.dailyLogs[todayISO];
+            }
+            return db.dailyLogs[dateISO] || null;
+        }
+
+        function getActiveSplit() {
+            return db.splits.find(s => s.id === db.activeSplitId) || db.splits[0] || null;
+        }
+
+        function getTemplateById(tplId) {
+            if (!tplId) return null;
+            return db.workoutTemplates.find(t => t.id === tplId) || null;
+        }
+
+        function getExerciseById(exId) {
+            return db.exercises.find(e => e.id === exId) || null;
+        }
+
+        function getTemplateExercises(tpl) {
+            if (!tpl || !tpl.exerciseIds) return [];
+            return tpl.exerciseIds.map(id => getExerciseById(id)).filter(Boolean);
+        }
+
+        function getWorkoutForDayIndex(dayIdx) {
+            const split = getActiveSplit();
+            if (!split) return null;
+            const tplId = split.schedule[dayIdx];
+            return getTemplateById(tplId);
+        }
+
+        // --- INIT ---
+        async function initApp() {
+            const options = { weekday: 'long', day: '2-digit', month: 'short' };
+            document.getElementById('current-date-banner').innerText = todayObj.toLocaleDateString('de-DE', options);
+            loadLocalCache();
+            renderAll();
+            const synced = await syncFromSupabase();
+            if (synced) {
+                renderAll();
+            }
+        }
+
+        function renderAll() {
+            renderDashboard();
+            renderCalendar();
+            renderWorkoutTab(activeWorkoutDayIdx);
+            renderGroceryTab(activeGroceryTab);
+            renderNutritionTab();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-brand-500');
+                btn.classList.add('text-slate-500');
+            });
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            const activeNav = document.getElementById(`nav-${tabId}`);
+            if (activeNav) {
+                activeNav.classList.remove('text-slate-500');
+                activeNav.classList.add('text-brand-500');
+            }
+            if (tabId === 'kalender') renderCalendar();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- 1. DASHBOARD ---
+        function renderDashboard() {
+            const activeSplit = getActiveSplit();
+            const todayTpl = getWorkoutForDayIndex(todayMonIdx);
+            const todayExercises = getTemplateExercises(todayTpl);
+            const todayLog = getLogForDate(todayISO);
+
+            document.getElementById('dash-day-badge').innerText = DAY_NAMES_MON_FIRST[todayMonIdx];
+            document.getElementById('dash-active-split-badge').innerText = activeSplit ? activeSplit.name : 'Kein Split';
+
+            if (!todayTpl) {
+                document.getElementById('dash-workout-title').innerText = 'Rest Day';
+                document.getElementById('dash-workout-desc').innerText = 'Regeneration & Erholung';
+            } else {
+                document.getElementById('dash-workout-title').innerText = todayTpl.name;
+                document.getElementById('dash-workout-desc').innerText = todayTpl.description || `${todayExercises.length} Übungen`;
+            }
+
+            // Workout Summary
+            const wContainer = document.getElementById('dash-workout-container');
+            wContainer.innerHTML = '';
+            if (!todayTpl || todayExercises.length === 0) {
+                wContainer.innerHTML = `<div class="bg-darkcard border border-darkborder p-4 rounded-2xl text-center text-slate-400 text-sm"><i class="fa-solid fa-bed mb-1.5 text-lg block text-brand-400"></i>Heute ist Rest Day.</div>`;
+            } else {
+                let pendingCount = 0;
+                todayExercises.forEach(ex => {
+                    let doneSets = 0;
+                    for (let i = 1; i <= ex.sets; i++) {
+                        if (todayLog.completedSets[`${ex.id}_s${i}`]) doneSets++;
+                    }
+                    if (doneSets < ex.sets) {
+                        pendingCount++;
+                        wContainer.innerHTML += `
+                            <div onclick="switchTab('workout')" class="flex justify-between items-center bg-darkcard p-3 rounded-xl border border-darkborder cursor-pointer active:scale-[0.99]">
+                                <div>
+                                    <span class="text-sm font-medium text-white block">${ex.name}</span>
+                                    <span class="text-[11px] text-slate-400 font-mono">${ex.weight} kg · ${ex.reps} Reps</span>
+                                </div>
+                                <span class="text-xs text-brand-400 font-mono font-bold">${doneSets} / ${ex.sets}</span>
+                            </div>`;
+                    }
+                });
+                if (pendingCount === 0) {
+                    wContainer.innerHTML = `<div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl text-center text-emerald-400 text-sm font-bold"><i class="fa-solid fa-check-circle mr-1"></i>Workout komplett!</div>`;
+                }
+            }
+
+            // Meals Summary
+            const mContainer = document.getElementById('dash-meals-container');
+            mContainer.innerHTML = '';
+            let missingMeals = 0;
+            db.meals.forEach(meal => {
+                if (!todayLog.completedMeals.includes(meal.id)) {
+                    missingMeals++;
+                    mContainer.innerHTML += `
+                        <div onclick="switchTab('ernaehrung')" class="flex justify-between items-center bg-darkcard p-3 rounded-xl border border-darkborder cursor-pointer active:scale-[0.99]">
+                            <span class="text-sm font-medium text-white truncate pr-2">${meal.title}</span>
+                            <span class="text-[10px] bg-amber-500/20 text-amber-400 px-2 py-1 rounded shrink-0 font-bold">${meal.kcal} kcal</span>
+                        </div>`;
+                }
+            });
+            if (missingMeals === 0) {
+                mContainer.innerHTML = `<div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl text-center text-emerald-400 text-sm font-bold"><i class="fa-solid fa-check-circle mr-1"></i>Alle Mahlzeiten getrackt!</div>`;
+            }
+
+            // Grocery Summary
+            const gWidget = document.getElementById('dash-grocery-widget');
+            const gContainer = document.getElementById('dash-grocery-container');
+            gContainer.innerHTML = '';
+            if (todayMonIdx === 0 || todayMonIdx === 4) {
+                gWidget.classList.remove('hidden');
+                const key = todayMonIdx === 0 ? 'montag' : 'freitag';
+                const list = db.groceries[key];
+                let pending = 0;
+                list.items.forEach(item => {
+                    if (!todayLog.groceryChecks[item.id]) {
+                        pending++;
+                        gContainer.innerHTML += `<div class="flex items-center text-sm text-slate-300 py-0.5"><i class="fa-solid fa-circle text-[6px] text-brand-500 mr-2"></i> ${item.label}</div>`;
+                    }
+                });
+                if (pending === 0) {
+                    gContainer.innerHTML = `<div class="text-sm text-emerald-400 font-bold"><i class="fa-solid fa-check-circle mr-1"></i> Einkauf erledigt!</div>`;
+                }
+            } else {
+                gWidget.classList.add('hidden');
+            }
+
+            // Upcoming
+            const upcomingContainer = document.getElementById('dash-upcoming-container');
+            const tomorrowIdx = (todayMonIdx + 1) % 7;
+            const tomorrowTpl = getWorkoutForDayIndex(tomorrowIdx);
+            const tomorrowExCount = getTemplateExercises(tomorrowTpl).length;
+            const nextGroceryDay = (todayMonIdx < 4) ? 'Freitag' : 'Montag';
+
+            upcomingContainer.innerHTML = `
+                <div onclick="switchTab('workout'); renderWorkoutTab(${tomorrowIdx})" class="bg-darkcard border border-darkborder rounded-2xl p-3 flex flex-col justify-between active:scale-[0.98] transition-transform cursor-pointer">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <div class="w-6 h-6 rounded-full bg-brand-500/10 text-brand-500 flex items-center justify-center"><i class="fa-solid fa-dumbbell text-[10px]"></i></div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wide">Morgen (${DAY_NAMES_MON_FIRST[tomorrowIdx].substring(0,2)})</p>
+                    </div>
+                    <p class="text-sm font-bold text-white truncate">${tomorrowTpl ? tomorrowTpl.name : 'Rest Day'}</p>
+                    <p class="text-[10px] text-brand-400 mt-1 truncate">${tomorrowTpl ? tomorrowExCount + ' Übungen' : 'Regeneration'}</p>
+                </div>
+                <div onclick="switchTab('einkauf'); renderGroceryTab('${nextGroceryDay.toLowerCase()}')" class="bg-darkcard border border-darkborder rounded-2xl p-3 flex flex-col justify-between active:scale-[0.98] transition-transform cursor-pointer">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <div class="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center"><i class="fa-solid fa-basket-shopping text-[10px]"></i></div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wide">Nächster Einkauf</p>
+                    </div>
+                    <p class="text-sm font-bold text-white">${nextGroceryDay}</p>
+                    <p class="text-[10px] text-emerald-400 mt-1 truncate">${nextGroceryDay === 'Freitag' ? 'Wochenend-Einkauf' : 'Haupt-Einkauf'}</p>
+                </div>`;
+        }
+
+        // --- 2. CHECK-IN HISTORIE (CALENDAR) ---
+        function changeCalendarMonth(delta) {
+            calViewMonth += delta;
+            if (calViewMonth < 0) {
+                calViewMonth = 11;
+                calViewYear--;
+            } else if (calViewMonth > 11) {
+                calViewMonth = 0;
+                calViewYear++;
+            }
+            renderCalendar();
+        }
+
+        function evaluateDayStatus(dateISO) {
+            const log = db.dailyLogs[dateISO];
+            if (!log) return { workoutStatus: 'none', mealStatus: 'none', doneSets: 0, totalSets: 0, doneMeals: 0, totalMeals: db.meals.length, kcal: 0, protein: 0 };
+
+            const doneMeals = (log.completedMeals || []).length;
+            const totalMeals = db.meals.length;
+            let kcal = 0;
+            let protein = 0;
+            db.meals.forEach(m => {
+                if ((log.completedMeals || []).includes(m.id)) {
+                    kcal += Number(m.kcal) || 0;
+                    protein += Number(m.protein) || 0;
+                }
+            });
+            let mealStatus = 'none';
+            if (doneMeals > 0 && doneMeals >= totalMeals) mealStatus = 'full';
+            else if (doneMeals > 0) mealStatus = 'partial';
+
+            const tpl = getTemplateById(log.templateId);
+            const exercises = getTemplateExercises(tpl);
+            let totalSets = 0;
+            let doneSets = 0;
+            exercises.forEach(ex => {
+                totalSets += ex.sets;
+                for (let i = 1; i <= ex.sets; i++) {
+                    if (log.completedSets && log.completedSets[`${ex.id}_s${i}`]) doneSets++;
+                }
+            });
+            let workoutStatus = 'none';
+            if (totalSets > 0) {
+                if (doneSets >= totalSets) workoutStatus = 'full';
+                else if (doneSets > 0) workoutStatus = 'partial';
+            }
+
+            return { workoutStatus, mealStatus, doneSets, totalSets, doneMeals, totalMeals, kcal, protein, tpl, exercises };
+        }
+
+        function renderCalendar() {
+            document.getElementById('cal-month-label').innerText = `${MONTH_NAMES_SHORT[calViewMonth]} ${calViewYear}`;
+            const grid = document.getElementById('cal-days-grid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(calViewYear, calViewMonth, 1);
+            const startOffset = getMonFirstDayIndex(firstDay);
+            const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+
+            let monthWorkouts = 0;
+            let monthMealsFull = 0;
+            let monthPerfect = 0;
+
+            for (let i = 0; i < startOffset; i++) {
+                grid.innerHTML += `<div class="h-11"></div>`;
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateObj = new Date(calViewYear, calViewMonth, d);
+                const iso = formatDateISO(dateObj);
+                const status = evaluateDayStatus(iso);
+                const isSelected = iso === selectedCalDateISO;
+                const isToday = iso === todayISO;
+
+                if (status.workoutStatus === 'full') monthWorkouts++;
+                if (status.mealStatus === 'full') monthMealsFull++;
+                if (status.mealStatus === 'full' && (status.workoutStatus === 'full' || status.totalSets === 0)) {
+                    if (status.doneMeals > 0) monthPerfect++;
+                }
+
+                let wDotClass = 'bg-slate-700/50';
+                if (status.workoutStatus === 'full') wDotClass = 'bg-brand-500';
+                else if (status.workoutStatus === 'partial') wDotClass = 'bg-brand-500/40';
+
+                let mDotClass = 'bg-slate-700/50';
+                if (status.mealStatus === 'full') mDotClass = 'bg-amber-400';
+                else if (status.mealStatus === 'partial') mDotClass = 'bg-amber-400/40';
+
+                const circleClass = isSelected
+                    ? 'bg-white text-darkbg font-black shadow-md scale-105'
+                    : isToday
+                        ? 'bg-brand-500/20 text-brand-400 border border-brand-500/50 font-bold'
+                        : 'text-slate-200 hover:bg-darkbg/60 font-medium';
+
+                const cell = document.createElement('button');
+                cell.className = 'flex flex-col items-center justify-center py-1 rounded-xl transition-all active:scale-95';
+                cell.onclick = () => {
+                    selectedCalDateISO = iso;
+                    renderCalendar();
+                };
+                cell.innerHTML = `
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs transition-all ${circleClass}">
+                        ${d}
+                    </div>
+                    <div class="flex items-center gap-1 mt-1">
+                        <span class="w-1.5 h-1.5 rounded-full ${wDotClass}"></span>
+                        <span class="w-1.5 h-1.5 rounded-full ${mDotClass}"></span>
+                    </div>
+                `;
+                grid.appendChild(cell);
+            }
+
+            document.getElementById('cal-stat-workouts').innerText = monthWorkouts;
+            document.getElementById('cal-stat-meals').innerText = monthMealsFull;
+            document.getElementById('cal-stat-perfect').innerText = monthPerfect;
+
+            renderCalendarDetail(selectedCalDateISO);
+        }
+
+        function renderCalendarDetail(iso) {
+            const parts = iso.split('-');
+            const dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            const dateLabel = dateObj.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+            document.getElementById('cal-detail-date').innerText = dateLabel;
+
+            const status = evaluateDayStatus(iso);
+            const log = db.dailyLogs[iso];
+            document.getElementById('cal-detail-cals').innerText = `${status.kcal} kcal · ${status.protein}g P`;
+
+            const body = document.getElementById('cal-detail-body');
+            if (!log) {
+                document.getElementById('cal-detail-split-info').innerText = 'Keine Daten für diesen Tag';
+                body.innerHTML = `<p class="text-slate-500 py-2 text-center">An diesem Tag wurde noch nichts getrackt.</p>`;
+                return;
+            }
+
+            document.getElementById('cal-detail-split-info').innerText = status.tpl
+                ? `Workout: ${status.tpl.name} (${status.doneSets}/${status.totalSets} Sätze)`
+                : 'Rest Day (Kein Training geplant)';
+
+            let html = `<div class="space-y-2">`;
+
+            if (status.tpl && status.exercises.length > 0) {
+                html += `<div class="bg-darkbg border border-darkborder/70 rounded-2xl p-3 space-y-1.5">
+                    <p class="font-bold text-brand-400 text-[11px] uppercase tracking-wider"><i class="fa-solid fa-dumbbell mr-1"></i>Workout (${status.tpl.name})</p>`;
+                status.exercises.forEach(ex => {
+                    let done = 0;
+                    for (let i = 1; i <= ex.sets; i++) {
+                        if (log.completedSets && log.completedSets[`${ex.id}_s${i}`]) done++;
+                    }
+                    const icon = done >= ex.sets ? '<i class="fa-solid fa-circle-check text-brand-500"></i>' : done > 0 ? '<i class="fa-solid fa-circle-half-stroke text-amber-400"></i>' : '<i class="fa-regular fa-circle text-slate-600"></i>';
+                    html += `<div class="flex justify-between items-center text-slate-300">
+                        <span>${icon} ${ex.name} <span class="text-slate-500">(${ex.weight}kg · ${ex.reps} Wdh.)</span></span>
+                        <span class="font-mono text-[11px] text-slate-400">${done}/${ex.sets}</span>
+                    </div>`;
+                });
+                html += `</div>`;
+            }
+
+            html += `<div class="bg-darkbg border border-darkborder/70 rounded-2xl p-3 space-y-1.5">
+                <p class="font-bold text-amber-400 text-[11px] uppercase tracking-wider"><i class="fa-solid fa-utensils mr-1"></i>Ernährung (${status.doneMeals}/${status.totalMeals})</p>`;
+            db.meals.forEach(m => {
+                const eaten = (log.completedMeals || []).includes(m.id);
+                html += `<div class="flex justify-between items-center ${eaten ? 'text-slate-200' : 'text-slate-500'}">
+                    <span class="truncate pr-2">${eaten ? '<i class="fa-solid fa-circle-check text-amber-400 mr-1"></i>' : '<i class="fa-regular fa-circle text-slate-600 mr-1"></i>'}${m.title}</span>
+                    <span class="font-mono text-[11px] shrink-0">${m.kcal} kcal</span>
+                </div>`;
+            });
+            html += `</div></div>`;
+
+            body.innerHTML = html;
+        }
+
+        // --- 3. WORKOUT TAB (MASTER EXERCISE PERSISTENCE + PROGRESS HISTORY) ---
+        function renderWorkoutTab(dayIdx) {
+            activeWorkoutDayIdx = dayIdx;
+            const split = getActiveSplit();
+            document.getElementById('workout-split-name').innerText = split ? split.name : 'Workout';
+
+            document.querySelectorAll('.w-day-btn').forEach(btn => {
+                const idx = Number(btn.getAttribute('data-day-idx'));
+                if (idx === dayIdx) {
+                    btn.classList.remove('bg-darkcard', 'text-slate-400', 'border-darkborder');
+                    btn.classList.add('bg-brand-600', 'text-white', 'border-brand-500');
+                } else {
+                    btn.classList.remove('bg-brand-600', 'text-white', 'border-brand-500');
+                    btn.classList.add('bg-darkcard', 'text-slate-400', 'border-darkborder');
+                }
+            });
+
+            const tpl = getWorkoutForDayIndex(dayIdx);
+            const exercises = getTemplateExercises(tpl);
+            const container = document.getElementById('workout-tab-container');
+            container.innerHTML = '';
+
+            if (!tpl || exercises.length === 0) {
+                document.getElementById('workout-day-subtitle').innerText = `${DAY_NAMES_MON_FIRST[dayIdx]} · Rest Day`;
+                document.getElementById('workout-progress').innerText = 'Rest';
+                container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm space-y-2">
+                    <i class="fa-solid fa-bed text-3xl text-brand-400 block"></i>
+                    <p class="font-bold text-white">Rest Day (${DAY_NAMES_MON_FIRST[dayIdx]})</p>
+                    <p class="text-xs text-slate-400">Kein Workout für diesen Tag zugewiesen.</p>
+                </div>`;
+                return;
+            }
+
+            document.getElementById('workout-day-subtitle').innerText = `${DAY_NAMES_MON_FIRST[dayIdx]} · ${tpl.name}`;
+
+            const log = getLogForDate(todayISO);
+            if (dayIdx === todayMonIdx && log.templateId !== tpl.id) {
+                log.templateId = tpl.id;
+                saveLocalCache();
+                sbUpsertDailyLog(todayISO);
+            }
+
+            let totalSets = 0;
+            let checkedSets = 0;
+
+            exercises.forEach(ex => {
+                totalSets += ex.sets;
+                for (let i = 1; i <= ex.sets; i++) {
+                    if (log.completedSets[`${ex.id}_s${i}`]) checkedSets++;
+                }
+                container.appendChild(createExerciseCard(ex, log));
+            });
+
+            const pct = totalSets === 0 ? 0 : Math.round((checkedSets / totalSets) * 100);
+            document.getElementById('workout-progress').innerText = `${pct}%`;
+        }
+
+        function createExerciseCard(ex, log) {
+            const div = document.createElement('div');
+            div.className = 'bg-darkbg border border-darkborder rounded-2xl p-3.5 flex flex-col space-y-3';
+
+            let doneCount = 0;
+            for (let i = 1; i <= ex.sets; i++) {
+                if (log.completedSets[`${ex.id}_s${i}`]) doneCount++;
+            }
+            const allChecked = doneCount === ex.sets && ex.sets > 0;
+
+            // Header with Exercise Name + History Button + Quick-Check "Alle" button
+            const header = document.createElement('div');
+            header.className = 'flex justify-between items-center gap-2';
+            header.innerHTML = `
+                <div class="flex items-center gap-2 min-w-0">
+                    <h4 class="font-bold text-sm truncate ${allChecked ? 'item-checked text-slate-400' : 'text-slate-100'}">${ex.name}</h4>
+                    <button onclick="openExerciseHistoryModal('${ex.id}')" title="Progress-Historie ansehen"
+                            class="w-7 h-7 rounded-lg bg-darkcard border border-darkborder text-slate-300 hover:border-brand-500 hover:text-brand-400 flex items-center justify-center shrink-0 active:scale-90 transition-all">
+                        <i class="fa-solid fa-clock-rotate-left text-[11px]"></i>
+                    </button>
+                </div>
+                <button onclick="toggleAllSets('${ex.id}')"
+                        class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all active:scale-95 shrink-0 flex items-center gap-1 ${allChecked ? 'bg-brand-500 text-darkbg border-brand-500' : 'bg-darkcard text-slate-300 border-darkborder hover:border-brand-500'}">
+                    <i class="fa-solid fa-check-double text-[10px]"></i>
+                    <span>${allChecked ? 'Erledigt' : 'Alle'}</span>
+                </button>
+            `;
+
+            // Master Exercise Inputs: Weight (kg) | Sets | Reps
+            const controls = document.createElement('div');
+            controls.className = 'grid grid-cols-3 gap-2';
+            controls.innerHTML = `
+                <div class="bg-darkcard border border-darkborder rounded-xl px-2 py-1.5 flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">kg</span>
+                    <input type="number" inputmode="decimal" step="0.5" value="${ex.weight}"
+                           onchange="updateMasterExercise('${ex.id}', 'weight', this.value)"
+                           class="w-12 bg-transparent text-right text-brand-400 font-mono text-xs font-extrabold outline-none">
+                </div>
+                <div class="bg-darkcard border border-darkborder rounded-xl px-2 py-1.5 flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">Sätze</span>
+                    <input type="number" inputmode="numeric" min="1" max="10" value="${ex.sets}"
+                           onchange="updateMasterExercise('${ex.id}', 'sets', this.value)"
+                           class="w-10 bg-transparent text-right text-white font-mono text-xs font-extrabold outline-none">
+                </div>
+                <div class="bg-darkcard border border-darkborder rounded-xl px-2 py-1.5 flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">Reps</span>
+                    <input type="number" inputmode="numeric" min="1" max="100" value="${ex.reps}"
+                           onchange="updateMasterExercise('${ex.id}', 'reps', this.value)"
+                           class="w-10 bg-transparent text-right text-amber-400 font-mono text-xs font-extrabold outline-none">
+                </div>
+            `;
+
+            // Individual Set Buttons
+            const setsRow = document.createElement('div');
+            setsRow.className = 'flex items-center gap-2.5 pt-2.5 border-t border-darkborder/50 flex-wrap';
+            for (let i = 1; i <= ex.sets; i++) {
+                const setId = `${ex.id}_s${i}`;
+                const isChecked = !!log.completedSets[setId];
+                const btn = document.createElement('button');
+                btn.className = `check-circle w-9 h-9 rounded-full border-2 flex items-center justify-center font-bold text-xs transition-all active:scale-90 ${isChecked ? 'checked-state' : 'border-darkborder text-slate-400 bg-darkcard'}`;
+                btn.innerHTML = isChecked ? '<i class="fa-solid fa-check"></i>' : i;
+                btn.onclick = () => toggleSingleSet(setId, ex.id);
+                setsRow.appendChild(btn);
+            }
+
+            div.appendChild(header);
+            div.appendChild(controls);
+            div.appendChild(setsRow);
+            return div;
+        }
+
+        // Updates master exercise in Supabase + records progress snapshot
+        function updateMasterExercise(exId, field, rawVal) {
+            const ex = getExerciseById(exId);
+            if (!ex) return;
+
+            if (field === 'weight') {
+                const num = parseFloat(rawVal);
+                if (!isNaN(num) && num >= 0) ex.weight = num;
+            } else if (field === 'sets') {
+                const num = parseInt(rawVal, 10);
+                if (!isNaN(num) && num >= 1 && num <= 10) ex.sets = num;
+            } else if (field === 'reps') {
+                const num = parseInt(rawVal, 10);
+                if (!isNaN(num) && num >= 1 && num <= 100) ex.reps = num;
+            }
+
+            recordExerciseHistorySnapshot(ex);
+            saveLocalCache();
+            sbUpsertExercise(ex);
+
+            renderWorkoutTab(activeWorkoutDayIdx);
+            renderDashboard();
+            renderCalendar();
+        }
+
+        function toggleSingleSet(setId, exId) {
+            if (navigator.vibrate) navigator.vibrate(15);
+            const log = getLogForDate(todayISO);
+            const tpl = getWorkoutForDayIndex(activeWorkoutDayIdx);
+            if (tpl) log.templateId = tpl.id;
+            log.completedSets[setId] = !log.completedSets[setId];
+
+            if (log.completedSets[setId] && exId) {
+                recordExerciseHistorySnapshot(getExerciseById(exId));
+            }
+
+            saveLocalCache();
+            sbUpsertDailyLog(todayISO);
+            renderWorkoutTab(activeWorkoutDayIdx);
+            renderDashboard();
+            renderCalendar();
+        }
+
+        function toggleAllSets(exId) {
+            if (navigator.vibrate) navigator.vibrate(25);
+            const ex = getExerciseById(exId);
+            if (!ex) return;
+            const log = getLogForDate(todayISO);
+            const tpl = getWorkoutForDayIndex(activeWorkoutDayIdx);
+            if (tpl) log.templateId = tpl.id;
+
+            let allDone = true;
+            for (let i = 1; i <= ex.sets; i++) {
+                if (!log.completedSets[`${exId}_s${i}`]) allDone = false;
+            }
+            for (let i = 1; i <= ex.sets; i++) {
+                log.completedSets[`${exId}_s${i}`] = !allDone;
+            }
+            if (!allDone) {
+                recordExerciseHistorySnapshot(ex);
+            }
+
+            saveLocalCache();
+            sbUpsertDailyLog(todayISO);
+            renderWorkoutTab(activeWorkoutDayIdx);
+            renderDashboard();
+            renderCalendar();
+        }
+
+        // --- EXERCISE PROGRESS HISTORY MODAL ---
+        function openExerciseHistoryModal(exId) {
+            const ex = getExerciseById(exId);
+            if (!ex) return;
+
+            document.getElementById('history-modal-title').innerText = ex.name;
+
+            const entries = (db.exerciseHistory || [])
+                .filter(h => h.exercise_id === exId)
+                .sort((a, b) => b.date_iso.localeCompare(a.date_iso));
+
+            const summaryEl = document.getElementById('history-modal-summary');
+            const maxWeight = entries.length > 0 ? Math.max(...entries.map(e => Number(e.weight))) : ex.weight;
+            const firstWeight = entries.length > 0 ? Number(entries[entries.length - 1].weight) : ex.weight;
+            const totalGain = Number((ex.weight - firstWeight).toFixed(1));
+            const gainPrefix = totalGain > 0 ? '+' : '';
+
+            summaryEl.innerHTML = `
+                <div class="bg-darkbg border border-darkborder rounded-2xl p-2.5 text-center">
+                    <p class="text-[9px] uppercase font-bold text-slate-400">Aktuell</p>
+                    <p class="text-sm font-black text-brand-400 mt-0.5">${ex.weight} kg</p>
+                </div>
+                <div class="bg-darkbg border border-darkborder rounded-2xl p-2.5 text-center">
+                    <p class="text-[9px] uppercase font-bold text-slate-400">Bestwert</p>
+                    <p class="text-sm font-black text-white mt-0.5">${maxWeight} kg</p>
+                </div>
+                <div class="bg-darkbg border border-darkborder rounded-2xl p-2.5 text-center">
+                    <p class="text-[9px] uppercase font-bold text-slate-400">Progress</p>
+                    <p class="text-sm font-black ${totalGain >= 0 ? 'text-emerald-400' : 'text-amber-400'} mt-0.5">${gainPrefix}${totalGain} kg</p>
+                </div>
+            `;
+
+            const bodyEl = document.getElementById('history-modal-body');
+            if (entries.length === 0) {
+                bodyEl.innerHTML = `
+                    <div class="bg-darkbg border border-darkborder rounded-2xl p-4 text-center space-y-1.5">
+                        <p class="text-xs font-bold text-slate-200">Noch keine älteren Einträge</p>
+                        <p class="text-[11px] text-slate-400">Sobald du Sätze abhakst oder Gewicht/Reps anpasst, wird jeder Trainingstag hier chronologisch gespeichert.</p>
+                    </div>
+                `;
+            } else {
+                bodyEl.innerHTML = entries.map((item, index) => {
+                    const prev = entries[index + 1];
+                    let diffBadge = '';
+                    if (prev) {
+                        const wDiff = Number((item.weight - prev.weight).toFixed(1));
+                        const rDiff = item.reps - prev.reps;
+                        if (wDiff > 0) {
+                            diffBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-400 border border-brand-500/30">+${wDiff} kg</span>`;
+                        } else if (wDiff < 0) {
+                            diffBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-400">${wDiff} kg</span>`;
+                        } else if (rDiff > 0) {
+                            diffBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400">+${rDiff} Reps</span>`;
+                        } else {
+                            diffBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-darkcard text-slate-400">= Gleich</span>`;
+                        }
+                    } else {
+                        diffBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-darkcard text-slate-400">Start</span>`;
+                    }
+
+                    const parts = item.date_iso.split('-');
+                    const dObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                    const dateStr = dObj.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+
+                    return `
+                        <div class="bg-darkbg border border-darkborder/80 rounded-2xl p-3 flex items-center justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] font-semibold text-slate-400">${dateStr}</p>
+                                <p class="text-xs font-extrabold text-white mt-0.5 font-mono">
+                                    <span class="text-brand-400">${item.weight} kg</span> · ${item.sets} Sätze × <span class="text-amber-400">${item.reps} Reps</span>
+                                </p>
+                            </div>
+                            ${diffBadge}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const modal = document.getElementById('history-modal');
+            const content = document.getElementById('history-modal-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeHistoryModal() {
+            const modal = document.getElementById('history-modal');
+            const content = document.getElementById('history-modal-content');
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 180);
+        }
+
+        // --- 4. EINKAUF TAB ---
+        function renderGroceryTab(tabKey) {
+            activeGroceryTab = tabKey;
+            document.querySelectorAll('.g-day-btn').forEach(btn => {
+                btn.classList.remove('bg-brand-600', 'text-white', 'border-brand-500');
+                btn.classList.add('bg-darkcard', 'text-slate-400', 'border-darkborder');
+            });
+            const activeBtn = Array.from(document.querySelectorAll('.g-day-btn')).find(b => b.innerText.toLowerCase().includes(tabKey === 'vorrat' ? 'monat' : tabKey.substring(0, 2)));
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-darkcard', 'text-slate-400', 'border-darkborder');
+                activeBtn.classList.add('bg-brand-600', 'text-white', 'border-brand-500');
+            }
+
+            const listData = db.groceries[tabKey];
+            document.getElementById('grocery-list-title').innerText = listData.title;
+            const container = document.getElementById('grocery-list-container');
+            container.innerHTML = '';
+
+            const todayLog = getLogForDate(todayISO);
+            const checkStore = tabKey === 'vorrat' ? db.monthlyGroceryChecks : todayLog.groceryChecks;
+
+            listData.items.forEach(item => {
+                const isChecked = !!checkStore[item.id];
+                const div = document.createElement('div');
+                div.className = `flex items-center p-3 rounded-xl border text-sm cursor-pointer transition-all active:scale-[0.98] ${isChecked ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-darkbg border-darkborder'}`;
+                div.onclick = () => {
+                    if (navigator.vibrate) navigator.vibrate(15);
+                    checkStore[item.id] = !checkStore[item.id];
+                    saveLocalCache();
+                    if (tabKey === 'vorrat') sbUpsertAppState();
+                    else sbUpsertDailyLog(todayISO);
+                    renderGroceryTab(tabKey);
+                    renderDashboard();
+                };
+                div.innerHTML = `
+                    <div class="w-6 h-6 rounded border mr-3 flex items-center justify-center shrink-0 transition-colors ${isChecked ? 'bg-brand-500 border-brand-500 text-darkbg' : 'border-darkborder bg-darkcard'}">
+                        ${isChecked ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
+                    </div>
+                    <span class="font-medium ${isChecked ? 'item-checked text-slate-500' : 'text-slate-200'}">${item.label}</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // --- 5. ERNÄHRUNG TAB ---
+        function renderNutritionTab() {
+            const container = document.getElementById('nutrition-list-container');
+            container.innerHTML = '';
+            const todayLog = getLogForDate(todayISO);
+
+            let totalCals = 0;
+            let totalProtein = 0;
+            let doneCals = 0;
+            let doneProtein = 0;
+
+            db.meals.forEach((meal, idx) => {
+                const mKcal = Number(meal.kcal) || 0;
+                const mProt = Number(meal.protein) || 0;
+                totalCals += mKcal;
+                totalProtein += mProt;
+
+                const isChecked = todayLog.completedMeals.includes(meal.id);
+                if (isChecked) {
+                    doneCals += mKcal;
+                    doneProtein += mProt;
+                }
+
+                const div = document.createElement('div');
+                div.className = `flex items-stretch bg-darkcard border ${isChecked ? 'border-brand-500/40 bg-emerald-950/10' : 'border-darkborder'} rounded-2xl overflow-hidden transition-all`;
+
+                const checkArea = document.createElement('div');
+                checkArea.className = `w-14 flex items-center justify-center cursor-pointer transition-colors active:opacity-70 shrink-0 ${isChecked ? 'bg-brand-500/20 text-brand-400' : 'bg-darkbg text-slate-500 border-r border-darkborder'}`;
+                checkArea.innerHTML = `<div class="meal-check w-7 h-7 rounded-full border-2 flex items-center justify-center ${isChecked ? 'checked-state border-brand-500' : 'border-slate-500'}">
+                    ${isChecked ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
+                </div>`;
+                checkArea.onclick = () => toggleMealCheck(meal.id);
+
+                const infoArea = document.createElement('div');
+                infoArea.className = 'flex-1 p-3 pl-3.5 min-w-0';
+                infoArea.innerHTML = `
+                    <div class="flex justify-between items-start gap-2 mb-1">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <h3 class="font-bold text-sm truncate ${isChecked ? 'text-brand-400' : 'text-white'}">${idx + 1}. ${meal.title}</h3>
+                            ${meal.recipe ? `<button onclick="openRecipeModal('${meal.id}')" class="w-6 h-6 rounded-full bg-darkbg border border-darkborder flex items-center justify-center text-brand-500 active:scale-90 shrink-0"><i class="fa-solid fa-book-open text-[10px]"></i></button>` : ''}
+                        </div>
+                        <span class="text-[10px] font-bold text-slate-300 bg-darkbg px-2 py-0.5 rounded border border-darkborder shrink-0">${mKcal} kcal</span>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-snug ${isChecked ? 'opacity-50' : ''}">${meal.desc}</p>
+                    <p class="text-[10px] font-semibold text-brand-400 mt-1">${mProt}g Protein</p>
+                `;
+
+                div.appendChild(checkArea);
+                div.appendChild(infoArea);
+                container.appendChild(div);
+            });
+
+            document.getElementById('nutrition-total-cals').innerHTML = `${totalCals.toLocaleString('de-DE')} <span class="text-xs font-medium text-slate-400">kcal</span>`;
+            document.getElementById('nutrition-total-protein').innerHTML = `${totalProtein}g <span class="text-[10px] font-normal text-slate-400">Protein</span>`;
+
+            const pct = totalCals === 0 ? 0 : Math.min(100, Math.round((doneCals / totalCals) * 100));
+            document.getElementById('nutrition-progress-bar').style.width = `${pct}%`;
+            document.getElementById('nutrition-progress-text').innerText = `${doneCals} / ${totalCals} kcal`;
+            document.getElementById('nutrition-protein-text').innerText = `Protein: ${doneProtein}g / ${totalProtein}g`;
+            document.getElementById('nutrition-percent-text').innerText = `${pct}%`;
+        }
+
+        function toggleMealCheck(mealId) {
+            if (navigator.vibrate) navigator.vibrate(15);
+            const todayLog = getLogForDate(todayISO);
+            const idx = todayLog.completedMeals.indexOf(mealId);
+            if (idx > -1) todayLog.completedMeals.splice(idx, 1);
+            else todayLog.completedMeals.push(mealId);
+            saveLocalCache();
+            sbUpsertDailyLog(todayISO);
+            renderNutritionTab();
+            renderDashboard();
+            renderCalendar();
+        }
+
+        // --- RECIPE MODAL ---
+        function openRecipeModal(mealId) {
+            const meal = db.meals.find(m => m.id === mealId);
+            if (!meal) return;
+            document.getElementById('recipe-modal-title').innerText = meal.title;
+            document.getElementById('recipe-modal-body').innerHTML = `<div class="whitespace-pre-line text-xs leading-relaxed text-slate-200 bg-darkbg p-3.5 rounded-2xl border border-darkborder">${meal.recipe}</div>`;
+            const modal = document.getElementById('recipe-modal');
+            const content = document.getElementById('recipe-modal-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeRecipeModal() {
+            const modal = document.getElementById('recipe-modal');
+            const content = document.getElementById('recipe-modal-content');
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 180);
+        }
+
+        // --- SETTINGS & CUSTOMIZATION ENGINE ---
+        function openSettingsModal(initialTab = 'splits') {
+            document.getElementById('settings-modal').classList.remove('hidden');
+            switchSettingsTab(initialTab);
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+            renderAll();
+        }
+
+        function switchSettingsTab(tab) {
+            currentSettingsTab = tab;
+            document.querySelectorAll('.stab-btn').forEach(btn => {
+                btn.classList.remove('bg-brand-600', 'text-white');
+                btn.classList.add('bg-darkcard', 'text-slate-400');
+            });
+            const active = document.getElementById(`stab-${tab}`);
+            if (active) {
+                active.classList.remove('bg-darkcard', 'text-slate-400');
+                active.classList.add('bg-brand-600', 'text-white');
+            }
+
+            if (tab === 'splits') renderSettingsSplits();
+            else if (tab === 'templates') renderSettingsTemplates();
+            else if (tab === 'exercises') renderSettingsExercises();
+            else if (tab === 'meals') renderSettingsMeals();
+            else if (tab === 'groceries') renderSettingsGroceries();
+            else if (tab === 'data') renderSettingsData();
+        }
+
+        // A. Splits Builder
+        function renderSettingsSplits() {
+            const body = document.getElementById('settings-body');
+            let html = `
+                <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-plus-circle text-brand-400 mr-1.5"></i>Neuen Split erstellen</h3>
+                    <div class="flex gap-2">
+                        <input type="text" id="new-split-name" placeholder="z. B. Push Pull Legs (6 Tage)" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                        <button onclick="createNewSplit()" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Erstellen</button>
+                    </div>
+                </div>
+            `;
+
+            db.splits.forEach(split => {
+                const isActive = split.id === db.activeSplitId;
+                html += `
+                    <div class="bg-darkcard border ${isActive ? 'border-brand-500' : 'border-darkborder'} rounded-3xl p-4 space-y-3.5">
+                        <div class="flex justify-between items-center border-b border-darkborder/60 pb-2.5">
+                            <div class="flex items-center gap-2">
+                                <h4 class="font-extrabold text-sm text-white">${split.name}</h4>
+                                ${isActive ? '<span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-400 border border-brand-500/30">Aktiv</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                ${!isActive ? `<button onclick="setActiveSplit('${split.id}')" class="px-2.5 py-1 rounded-lg bg-brand-500/15 text-brand-400 text-[11px] font-bold border border-brand-500/30">Aktivieren</button>` : ''}
+                                ${db.splits.length > 1 ? `<button onclick="deleteSplit('${split.id}')" class="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            ${DAY_NAMES_MON_FIRST.map((dayName, dIdx) => {
+                                const assignedTplId = split.schedule[dIdx] || '';
+                                return `
+                                    <div class="flex items-center justify-between gap-2 bg-darkbg px-3 py-2 rounded-xl border border-darkborder/70">
+                                        <span class="text-xs font-bold text-slate-300 w-24">${dayName}</span>
+                                        <select onchange="updateSplitDay('${split.id}', ${dIdx}, this.value)" class="flex-1 bg-darkcard border border-darkborder rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand-500">
+                                            <option value="" ${assignedTplId === '' ? 'selected' : ''}>Rest Day (Frei)</option>
+                                            ${db.workoutTemplates.map(t => `<option value="${t.id}" ${assignedTplId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            body.innerHTML = html;
+        }
+
+        function createNewSplit() {
+            const input = document.getElementById('new-split-name');
+            const name = input.value.trim();
+            if (!name) return;
+            const newSplit = {
+                id: generateId('split'),
+                name,
+                schedule: [null, null, null, null, null, null, null]
+            };
+            db.splits.push(newSplit);
+            db.activeSplitId = newSplit.id;
+            saveLocalCache();
+            sbUpsertSplit(newSplit);
+            sbUpsertAppState();
+            renderSettingsSplits();
+        }
+
+        function setActiveSplit(splitId) {
+            db.activeSplitId = splitId;
+            const todayLog = getLogForDate(todayISO);
+            const split = getActiveSplit();
+            todayLog.splitId = split.id;
+            todayLog.templateId = split.schedule[todayMonIdx];
+            saveLocalCache();
+            sbUpsertAppState();
+            sbUpsertDailyLog(todayISO);
+            renderSettingsSplits();
+        }
+
+        function deleteSplit(splitId) {
+            if (!confirm('Diesen Split wirklich löschen?')) return;
+            db.splits = db.splits.filter(s => s.id !== splitId);
+            if (db.activeSplitId === splitId && db.splits.length > 0) {
+                db.activeSplitId = db.splits[0].id;
+            }
+            saveLocalCache();
+            sbDeleteSplit(splitId);
+            sbUpsertAppState();
+            renderSettingsSplits();
+        }
+
+        function updateSplitDay(splitId, dayIdx, tplId) {
+            const split = db.splits.find(s => s.id === splitId);
+            if (!split) return;
+            split.schedule[dayIdx] = tplId === '' ? null : tplId;
+            if (split.id === db.activeSplitId && dayIdx === todayMonIdx) {
+                const todayLog = getLogForDate(todayISO);
+                todayLog.templateId = split.schedule[dayIdx];
+                sbUpsertDailyLog(todayISO);
+            }
+            saveLocalCache();
+            sbUpsertSplit(split);
+        }
+
+        // B. Workout Templates with Live Autocomplete Search
+        function renderSettingsTemplates() {
+            const body = document.getElementById('settings-body');
+            let html = `
+                <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-calendar-plus text-brand-400 mr-1.5"></i>Neuen Trainingstag anlegen</h3>
+                    <p class="text-[11px] text-slate-400">Erstelle z. B. "Push 1" oder "Pull 1" und füge Übungen per Live-Suche hinzu.</p>
+                    <div class="space-y-2">
+                        <input type="text" id="new-tpl-name" placeholder="Name (z. B. Push 1)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                        <div class="flex gap-2">
+                            <input type="text" id="new-tpl-desc" placeholder="Fokus (optional, z. B. Brust & Schulter)" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                            <button onclick="createWorkoutTemplate()" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Anlegen</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            db.workoutTemplates.forEach(tpl => {
+                const linkedExercises = getTemplateExercises(tpl);
+                html += `
+                    <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                        <div class="flex justify-between items-start border-b border-darkborder/60 pb-2.5">
+                            <div>
+                                <h4 class="font-extrabold text-sm text-white">${tpl.name}</h4>
+                                <p class="text-[11px] text-slate-400">${tpl.description || 'Trainingseinheit'}</p>
+                            </div>
+                            <button onclick="deleteWorkoutTemplate('${tpl.id}')" class="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+
+                        <!-- Assigned Exercises -->
+                        <div class="space-y-2">
+                            ${linkedExercises.length === 0 ? '<p class="text-[11px] text-slate-500 italic">Noch keine Übungen hinzugefügt.</p>' : ''}
+                            ${linkedExercises.map((ex, idx) => `
+                                <div class="flex items-center justify-between gap-2 bg-darkbg p-2.5 rounded-xl border border-darkborder/70">
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs font-bold text-white truncate">${idx + 1}. ${ex.name}</p>
+                                        <p class="text-[10px] text-slate-400">${ex.weight} kg · ${ex.sets} Sätze · ${ex.reps} Reps</p>
+                                    </div>
+                                    <button onclick="unlinkExerciseFromTemplate('${tpl.id}', '${ex.id}')" class="text-slate-500 hover:text-red-400 px-2 py-1 text-xs" title="Aus diesem Tag entfernen"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <!-- Smart Live Autocomplete Search to Add Exercise -->
+                        <div class="pt-2 border-t border-darkborder/40 space-y-2">
+                            <p class="text-[10px] font-bold uppercase text-brand-400"><i class="fa-solid fa-magnifying-glass mr-1"></i>Übung suchen & hinzufügen</p>
+                            <div class="relative">
+                                <input type="text"
+                                       id="search-ex-input-${tpl.id}"
+                                       onfocus="filterTemplateExerciseSuggestions('${tpl.id}')"
+                                       oninput="filterTemplateExerciseSuggestions('${tpl.id}')"
+                                       placeholder="Übung tippen (z. B. B für Bicep Curls)..."
+                                       autocomplete="off"
+                                       class="w-full bg-darkbg border border-darkborder focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                                <div id="search-ex-results-${tpl.id}" class="mt-1.5 space-y-1 max-h-44 overflow-y-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            body.innerHTML = html;
+        }
+
+        function filterTemplateExerciseSuggestions(tplId) {
+            const tpl = getTemplateById(tplId);
+            const input = document.getElementById(`search-ex-input-${tplId}`);
+            const box = document.getElementById(`search-ex-results-${tplId}`);
+            if (!tpl || !input || !box) return;
+
+            const query = input.value.trim().toLowerCase();
+
+            const available = db.exercises.filter(e => !tpl.exerciseIds.includes(e.id));
+            const prefixMatches = available.filter(e => e.name.toLowerCase().startsWith(query));
+            const substringMatches = query
+                ? available.filter(e => !e.name.toLowerCase().startsWith(query) && e.name.toLowerCase().includes(query))
+                : [];
+            const matches = [...prefixMatches, ...substringMatches];
+
+            let html = '';
+            matches.slice(0, 8).forEach(ex => {
+                html += `
+                    <button type="button" onclick="addExerciseToTemplateById('${tplId}', '${ex.id}')"
+                            class="w-full flex items-center justify-between bg-darkbg/90 hover:bg-brand-500/15 border border-darkborder hover:border-brand-500/50 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.99]">
+                        <div>
+                            <p class="text-xs font-bold text-white">${ex.name}</p>
+                            <p class="text-[10px] text-slate-400 font-mono">${ex.weight} kg · ${ex.sets} × ${ex.reps}</p>
+                        </div>
+                        <span class="text-[11px] font-bold text-brand-400 flex items-center gap-1"><i class="fa-solid fa-plus"></i> Add</span>
+                    </button>
+                `;
+            });
+
+            const exactExists = db.exercises.some(e => e.name.toLowerCase() === query);
+            if (query.length > 0 && !exactExists) {
+                const displayLabel = input.value.trim().replace(/"/g, '&quot;');
+                html += `
+                    <button type="button" onclick="quickCreateAndAddExercise('${tplId}')"
+                            class="w-full flex items-center justify-between bg-brand-600/20 hover:bg-brand-600/30 border border-brand-500/40 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.99]">
+                        <div>
+                            <p class="text-xs font-bold text-brand-400">+ "${displayLabel}" neu anlegen</p>
+                            <p class="text-[10px] text-slate-300">Wird in Datenbank gespeichert & hinzugefügt</p>
+                        </div>
+                        <i class="fa-solid fa-circle-plus text-brand-400 text-sm"></i>
+                    </button>
+                `;
+            }
+
+            box.innerHTML = html;
+        }
+
+        function addExerciseToTemplateById(tplId, exId) {
+            const tpl = getTemplateById(tplId);
+            if (!tpl) return;
+            if (!tpl.exerciseIds.includes(exId)) {
+                tpl.exerciseIds.push(exId);
+                saveLocalCache();
+                sbUpsertTemplate(tpl);
+            }
+            renderSettingsTemplates();
+        }
+
+        function quickCreateAndAddExercise(tplId) {
+            const tpl = getTemplateById(tplId);
+            const input = document.getElementById(`search-ex-input-${tplId}`);
+            if (!tpl || !input) return;
+            const name = input.value.trim();
+            if (!name) return;
+
+            let existing = db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
+            if (!existing) {
+                existing = {
+                    id: generateId('ex'),
+                    name,
+                    weight: 20,
+                    sets: 3,
+                    reps: 10
+                };
+                db.exercises.push(existing);
+                sbUpsertExercise(existing);
+            }
+
+            if (!tpl.exerciseIds.includes(existing.id)) {
+                tpl.exerciseIds.push(existing.id);
+                sbUpsertTemplate(tpl);
+            }
+            saveLocalCache();
+            renderSettingsTemplates();
+        }
+
+        function createWorkoutTemplate() {
+            const name = document.getElementById('new-tpl-name').value.trim();
+            const desc = document.getElementById('new-tpl-desc').value.trim();
+            if (!name) return;
+            const newTpl = {
+                id: generateId('tpl'),
+                name,
+                description: desc,
+                exerciseIds: []
+            };
+            db.workoutTemplates.push(newTpl);
+            saveLocalCache();
+            sbUpsertTemplate(newTpl);
+            renderSettingsTemplates();
+        }
+
+        function deleteWorkoutTemplate(tplId) {
+            if (!confirm('Dieses Workout-Template löschen? (Die Übungen bleiben in deiner Datenbank erhalten)')) return;
+            db.workoutTemplates = db.workoutTemplates.filter(t => t.id !== tplId);
+            db.splits.forEach(s => {
+                const before = JSON.stringify(s.schedule);
+                s.schedule = s.schedule.map(id => id === tplId ? null : id);
+                if (JSON.stringify(s.schedule) !== before) sbUpsertSplit(s);
+            });
+            saveLocalCache();
+            sbDeleteTemplate(tplId);
+            renderSettingsTemplates();
+        }
+
+        function unlinkExerciseFromTemplate(tplId, exId) {
+            const tpl = getTemplateById(tplId);
+            if (!tpl) return;
+            tpl.exerciseIds = tpl.exerciseIds.filter(id => id !== exId);
+            saveLocalCache();
+            sbUpsertTemplate(tpl);
+            renderSettingsTemplates();
+        }
+
+        // C. Master Exercises Database View
+        function renderSettingsExercises() {
+            const body = document.getElementById('settings-body');
+            let html = `
+                <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-database text-brand-400 mr-1.5"></i>Neue Übung anlegen</h3>
+                    <p class="text-[11px] text-slate-400">Jede Übung existiert einmal in Supabase. Gewicht, Sätze & Reps bleiben dauerhaft gespeichert.</p>
+                    <div class="grid grid-cols-12 gap-1.5">
+                        <input type="text" id="master-ex-name" placeholder="Name (z. B. Bicep Curls)" class="col-span-5 bg-darkbg border border-darkborder rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+                        <input type="number" id="master-ex-weight" placeholder="kg" value="25" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
+                        <input type="number" id="master-ex-sets" placeholder="Sätze" value="3" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
+                        <input type="number" id="master-ex-reps" placeholder="Reps" value="10" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
+                        <button onclick="createMasterExerciseDirect()" class="col-span-1 bg-brand-600 text-white rounded-xl font-bold text-xs flex items-center justify-center active:scale-95"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <h4 class="text-xs font-bold uppercase text-slate-400 px-1">Übungs-Datenbank (${db.exercises.length} Einträge)</h4>
+                    ${db.exercises.map(ex => `
+                        <div class="bg-darkcard border border-darkborder rounded-2xl p-3 space-y-2">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-xs text-white">${ex.name}</span>
+                                    <button onclick="openExerciseHistoryModal('${ex.id}')" class="text-[10px] text-brand-400 hover:underline flex items-center gap-1">
+                                        <i class="fa-solid fa-clock-rotate-left"></i> Historie
+                                    </button>
+                                </div>
+                                <button onclick="deleteMasterExercise('${ex.id}')" class="text-slate-500 hover:text-red-400 text-xs px-1.5"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="bg-darkbg border border-darkborder rounded-lg px-2 py-1 flex items-center justify-between">
+                                    <span class="text-[9px] text-slate-500 font-bold">KG</span>
+                                    <input type="number" step="0.5" value="${ex.weight}" onchange="updateMasterExercise('${ex.id}', 'weight', this.value)" class="w-12 bg-transparent text-right text-brand-400 font-mono text-xs font-bold outline-none">
+                                </div>
+                                <div class="bg-darkbg border border-darkborder rounded-lg px-2 py-1 flex items-center justify-between">
+                                    <span class="text-[9px] text-slate-500 font-bold">SÄTZE</span>
+                                    <input type="number" min="1" max="10" value="${ex.sets}" onchange="updateMasterExercise('${ex.id}', 'sets', this.value)" class="w-10 bg-transparent text-right text-white font-mono text-xs font-bold outline-none">
+                                </div>
+                                <div class="bg-darkbg border border-darkborder rounded-lg px-2 py-1 flex items-center justify-between">
+                                    <span class="text-[9px] text-slate-500 font-bold">REPS</span>
+                                    <input type="number" min="1" max="100" value="${ex.reps}" onchange="updateMasterExercise('${ex.id}', 'reps', this.value)" class="w-10 bg-transparent text-right text-amber-400 font-mono text-xs font-bold outline-none">
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            body.innerHTML = html;
+        }
+
+        function createMasterExerciseDirect() {
+            const name = document.getElementById('master-ex-name').value.trim();
+            const weight = parseFloat(document.getElementById('master-ex-weight').value) || 0;
+            const sets = parseInt(document.getElementById('master-ex-sets').value, 10) || 3;
+            const reps = parseInt(document.getElementById('master-ex-reps').value, 10) || 10;
+            if (!name) return;
+
+            const newEx = {
+                id: generateId('ex'),
+                name,
+                weight,
+                sets: Math.max(1, Math.min(10, sets)),
+                reps: Math.max(1, Math.min(100, reps))
+            };
+            db.exercises.push(newEx);
+            recordExerciseHistorySnapshot(newEx);
+            saveLocalCache();
+            sbUpsertExercise(newEx);
+            renderSettingsExercises();
+        }
+
+        function deleteMasterExercise(exId) {
+            if (!confirm('Diese Übung komplett aus der Datenbank löschen?')) return;
+            db.exercises = db.exercises.filter(e => e.id !== exId);
+            db.workoutTemplates.forEach(t => {
+                if (t.exerciseIds.includes(exId)) {
+                    t.exerciseIds = t.exerciseIds.filter(id => id !== exId);
+                    sbUpsertTemplate(t);
+                }
+            });
+            saveLocalCache();
+            sbDeleteExercise(exId);
+            renderSettingsExercises();
+        }
+
+        // D. Meals Editor
+        function renderSettingsMeals() {
+            const body = document.getElementById('settings-body');
+            let html = `
+                <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-utensils text-amber-400 mr-1.5"></i>Neue Mahlzeit hinzufügen</h3>
+                    <div class="space-y-2">
+                        <input type="text" id="new-meal-title" placeholder="Titel (z. B. Post-Workout Shake)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <input type="text" id="new-meal-desc" placeholder="Kurzbeschreibung / Zutaten" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" id="new-meal-kcal" placeholder="Kalorien (kcal)" class="bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <input type="number" id="new-meal-prot" placeholder="Protein (g)" class="bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        </div>
+                        <textarea id="new-meal-recipe" rows="2" placeholder="Rezept / Zubereitung (optional)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
+                        <button onclick="addNewMeal()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Mahlzeit speichern</button>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <h4 class="text-xs font-bold uppercase text-slate-400 px-1">Aktuelle Mahlzeiten (${db.meals.length})</h4>
+                    ${db.meals.map((m, idx) => `
+                        <div class="bg-darkcard border border-darkborder rounded-2xl p-3.5 flex justify-between items-start gap-2">
+                            <div class="min-w-0">
+                                <p class="font-bold text-xs text-white truncate">${idx + 1}. ${m.title}</p>
+                                <p class="text-[11px] text-slate-400 truncate">${m.desc}</p>
+                                <p class="text-[10px] font-bold text-brand-400 mt-1">${m.kcal} kcal · ${m.protein}g Protein</p>
+                            </div>
+                            <button onclick="deleteMeal('${m.id}')" class="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            body.innerHTML = html;
+        }
+
+        function addNewMeal() {
+            const title = document.getElementById('new-meal-title').value.trim();
+            const desc = document.getElementById('new-meal-desc').value.trim();
+            const kcal = parseInt(document.getElementById('new-meal-kcal').value, 10) || 0;
+            const protein = parseInt(document.getElementById('new-meal-prot').value, 10) || 0;
+            const recipe = document.getElementById('new-meal-recipe').value.trim();
+            if (!title) return;
+
+            const newMeal = {
+                id: generateId('meal'),
+                title,
+                desc: desc || `${kcal} kcal · ${protein}g Protein`,
+                kcal,
+                protein,
+                recipe
+            };
+            db.meals.push(newMeal);
+            saveLocalCache();
+            sbUpsertMeal(newMeal, db.meals.length);
+            renderSettingsMeals();
+        }
+
+        function deleteMeal(mealId) {
+            if (!confirm('Diese Mahlzeit wirklich entfernen?')) return;
+            db.meals = db.meals.filter(m => m.id !== mealId);
+            saveLocalCache();
+            sbDeleteMeal(mealId);
+            renderSettingsMeals();
+        }
+
+        // E. Groceries Editor
+        function renderSettingsGroceries() {
+            const body = document.getElementById('settings-body');
+            const lists = ['montag', 'freitag', 'vorrat'];
+            let html = `<div class="space-y-4">`;
+            lists.forEach(key => {
+                const list = db.groceries[key];
+                html += `
+                    <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                        <h4 class="font-bold text-sm text-white flex items-center gap-2">
+                            <i class="fa-solid fa-basket-shopping text-brand-400 text-xs"></i>
+                            <span>${list.title}</span>
+                        </h4>
+                        <div class="space-y-1.5">
+                            ${list.items.map(item => `
+                                <div class="flex justify-between items-center bg-darkbg px-3 py-2 rounded-xl border border-darkborder/70 text-xs text-slate-200">
+                                    <span>${item.label}</span>
+                                    <button onclick="removeGroceryItem('${key}', '${item.id}')" class="text-slate-500 hover:text-red-400 px-1"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <input type="text" id="g-add-${key}" placeholder="Neues Produkt hinzufügen..." class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                            <button onclick="addGroceryItem('${key}')" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">+</button>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            body.innerHTML = html;
+        }
+
+        function addGroceryItem(listKey) {
+            const input = document.getElementById(`g-add-${listKey}`);
+            const label = input.value.trim();
+            if (!label) return;
+            const newItem = { id: generateId('gi'), label };
+            db.groceries[listKey].items.push(newItem);
+            saveLocalCache();
+            sbUpsertGrocery(listKey, newItem, db.groceries[listKey].items.length);
+            renderSettingsGroceries();
+        }
+
+        function removeGroceryItem(listKey, itemId) {
+            db.groceries[listKey].items = db.groceries[listKey].items.filter(i => i.id !== itemId);
+            saveLocalCache();
+            sbDeleteGrocery(itemId);
+            renderSettingsGroceries();
+        }
+
+        // F. Supabase Sync & Backup
+        function renderSettingsData() {
+            const body = document.getElementById('settings-body');
+            const currentUrl = getSupabaseUrl();
+            const statusHtml = supabaseConnected
+                ? `<span class="text-xs font-bold text-brand-400"><i class="fa-solid fa-circle-check mr-1"></i>Verbunden mit Supabase</span>`
+                : currentUrl
+                    ? `<span class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Fehler: ${supabaseLastError || 'Verbindung fehlgeschlagen'}</span>`
+                    : `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-circle-info mr-1"></i>Project URL eintragen zum Verbinden</span>`;
+
+            body.innerHTML = `
+                <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-cloud text-brand-400 mr-1.5"></i>Supabase Verbindung</h3>
+                        ${statusHtml}
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        Project URL & Publishable Key sind fertig hinterlegt. Du kannst hier jederzeit neu synchronisieren oder deinen lokalen Stand in die Cloud pushen:
+                    </p>
+                    <div class="space-y-2">
+                        <input type="url" id="sb-url-input" value="${currentUrl}" placeholder="https://dein-projekt.supabase.co" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-brand-500">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="saveAndTestSupabaseUrl()" class="py-2.5 px-3 rounded-xl bg-brand-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
+                                <i class="fa-solid fa-plug"></i> Verbinden & Sync
+                            </button>
+                            <button onclick="pushAllLocalToSupabase()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Lokal → Cloud
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-database text-brand-400 mr-1.5"></i>Backup & Tages-Reset</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
+                            <i class="fa-solid fa-download text-brand-400"></i> JSON Backup
+                        </button>
+                        <button onclick="resetTodayProgress()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
+                            <i class="fa-solid fa-rotate-left text-amber-400"></i> Heute Reset
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function saveAndTestSupabaseUrl() {
+            const input = document.getElementById('sb-url-input');
+            const url = input ? input.value.trim() : '';
+            localStorage.setItem(SB_URL_STORAGE_KEY, url);
+            await syncFromSupabase();
+            renderSettingsData();
+            renderAll();
+        }
+
+        async function pushAllLocalToSupabase() {
+            if (!initSupabaseClient()) {
+                alert('Bitte zuerst deine Supabase Project URL eingeben.');
+                return;
+            }
+            try {
+                for (const ex of db.exercises) await sbUpsertExercise(ex);
+                for (const h of db.exerciseHistory) await sbUpsertHistoryEntry(h);
+                for (const tpl of db.workoutTemplates) await sbUpsertTemplate(tpl);
+                for (const sp of db.splits) await sbUpsertSplit(sp);
+                for (let i = 0; i < db.meals.length; i++) await sbUpsertMeal(db.meals[i], i + 1);
+                for (const cat of ['montag', 'freitag', 'vorrat']) {
+                    const items = db.groceries[cat].items;
+                    for (let i = 0; i < items.length; i++) await sbUpsertGrocery(cat, items[i], i + 1);
+                }
+                await sbUpsertAppState();
+                await sbUpsertDailyLog(todayISO);
+                supabaseConnected = true;
+                updateSyncBadge();
+                alert('Alle lokalen Daten erfolgreich nach Supabase hochgeladen!');
+                renderSettingsData();
+            } catch (e) {
+                alert('Upload Fehler: ' + e.message);
+            }
+        }
+
+        function exportBackupJSON() {
+            const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gym-tracker-backup-${todayISO}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetTodayProgress() {
+            if (!confirm('Heutige Haken (Workouts & Essen) zurücksetzen? Deine gespeicherten Gewichte, Sätze und Reps bleiben erhalten.')) return;
+            const activeSplit = getActiveSplit();
+            db.dailyLogs[todayISO] = {
+                completedMeals: [],
+                completedSets: {},
+                groceryChecks: {},
+                splitId: activeSplit ? activeSplit.id : null,
+                templateId: activeSplit ? activeSplit.schedule[todayMonIdx] : null
+            };
+            saveLocalCache();
+            sbUpsertDailyLog(todayISO);
+            closeSettingsModal();
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>

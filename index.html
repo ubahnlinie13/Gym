@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Gym Tracker</title>
     
     <!-- Tailwind CSS -->
@@ -89,7 +90,8 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="font-extrabold text-lg leading-tight tracking-tight text-white uppercase">Gym Tracker</h1>
-                        <span id="sync-status-dot" onclick="openSettingsModal('data')" title="Supabase Status" class="w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer"></span>
+                        <span id="sync-status-dot" onclick="openSettingsModal('data')" title="Sync Status" class="w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer"></span>
+                        <span id="sync-status-pill" onclick="openSettingsModal('data')" class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-darkcard border border-darkborder text-slate-300 cursor-pointer">Sync...</span>
                     </div>
                     <p class="text-xs font-medium text-brand-accent" id="current-date-banner">Lädt...</p>
                 </div>
@@ -188,7 +190,7 @@
                     <button onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-full bg-darkbg border border-darkborder flex items-center justify-center text-slate-300 active:scale-90 transition-transform">
                         <i class="fa-solid fa-chevron-left text-xs"></i>
                     </button>
-                    <h3 class="font-extrabold text-sm tracking-wider uppercase text-white" id="cal-month-label">NOV. 2026</h3>
+                    <h3 class="font-extrabold text-sm tracking-wider uppercase text-white" id="cal-month-label">DEC. 2026</h3>
                     <button onclick="changeCalendarMonth(1)" class="w-9 h-9 rounded-full bg-darkbg border border-darkborder flex items-center justify-center text-slate-300 active:scale-90 transition-transform">
                         <i class="fa-solid fa-chevron-right text-xs"></i>
                     </button>
@@ -244,7 +246,7 @@
             <div class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg space-y-4">
                 <div id="workout-tab-container" class="space-y-3.5"></div>
             </div>
-            <p class="text-[10px] text-center text-slate-500 px-4">Tippe auf <i class="fa-solid fa-clock-rotate-left text-brand-400"></i> bei einer Übung für deine komplette Progress-Historie.</p>
+            <p class="text-[10px] text-center text-slate-500 px-4">Funktioniert 100% offline im Gym & synct automatisch bei WLAN.</p>
         </section>
 
         <!-- ================= 4. EINKAUF TAB ================= -->
@@ -349,7 +351,7 @@
                 </div>
                 <div>
                     <h2 class="font-extrabold text-base text-white">Gym Tracker Setup</h2>
-                    <p class="text-[10px] text-slate-400" id="settings-sync-subtitle">Supabase Cloud Sync</p>
+                    <p class="text-[10px] text-slate-400" id="settings-sync-subtitle">Offline-First + Supabase Sync</p>
                 </div>
             </div>
             <button onclick="closeSettingsModal()" class="px-3 py-1.5 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95 transition-transform">
@@ -401,22 +403,86 @@
         </div>
     </nav>
 
-    <!-- JAVASCRIPT LOGIC (GYM TRACKER + SUPABASE SYNC + EXERCISE PROGRESS HISTORY) -->
+    <!-- JAVASCRIPT LOGIC (OFFLINE-FIRST + AUTO-SYNC QUEUE + SUPABASE) -->
     <script>
         // =========================================================================
-        // SUPABASE KONFIGURATION (Project URL & Publishable Key fertig integriert)
+        // SERVICE WORKER REGISTRATION (Ermöglicht komplettes Laden ohne Internet)
+        // =========================================================================
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch((err) => {
+                    console.warn('SW registration skipped:', err);
+                });
+            });
+        }
+
+        // =========================================================================
+        // SUPABASE KONFIGURATION
         // =========================================================================
         const DEFAULT_SUPABASE_URL = 'https://ehplbfzzupkptmhuuuyq.supabase.co';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fUE6L92ScgmIK2gHGRsSWw_9sA64XXf';
         const SB_URL_STORAGE_KEY = 'gym_tracker_supabase_url';
 
-        const STORAGE_KEY = 'gym_tracker_v5_cache';
+        const STORAGE_KEY = 'gym_tracker_v6_offline_cache';
+        const QUEUE_KEY = 'gym_tracker_v6_sync_queue';
         const DAY_NAMES_MON_FIRST = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
         const MONTH_NAMES_SHORT = ['JAN.', 'FEB.', 'MÄR.', 'APR.', 'MAI', 'JUN.', 'JUL.', 'AUG.', 'SEP.', 'OKT.', 'NOV.', 'DEZ.'];
 
         let supabaseClient = null;
         let supabaseConnected = false;
+        let isSyncingNow = false;
         let supabaseLastError = '';
+
+        // =========================================================================
+        // OFFLINE SYNC QUEUE (Speichert alle Änderungen lokal & pusht bei Netz)
+        // =========================================================================
+        function getSyncQueue() {
+            try {
+                const raw = localStorage.getItem(QUEUE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return {
+                        dirty: !!parsed.dirty,
+                        deletedExercises: parsed.deletedExercises || [],
+                        deletedTemplates: parsed.deletedTemplates || [],
+                        deletedSplits: parsed.deletedSplits || [],
+                        deletedMeals: parsed.deletedMeals || [],
+                        deletedGroceries: parsed.deletedGroceries || [],
+                        lastModified: parsed.lastModified || null
+                    };
+                }
+            } catch (e) {}
+            return {
+                dirty: false,
+                deletedExercises: [],
+                deletedTemplates: [],
+                deletedSplits: [],
+                deletedMeals: [],
+                deletedGroceries: [],
+                lastModified: null
+            };
+        }
+
+        function saveSyncQueue(q) {
+            localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+            updateSyncBadge();
+        }
+
+        function markLocalDirty(deletionType = null, deletedId = null) {
+            const q = getSyncQueue();
+            q.dirty = true;
+            q.lastModified = new Date().toISOString();
+            if (deletionType && deletedId && Array.isArray(q[deletionType])) {
+                if (!q[deletionType].includes(deletedId)) {
+                    q[deletionType].push(deletedId);
+                }
+            }
+            saveSyncQueue(q);
+            // Try immediate background flush if online
+            if (navigator.onLine) {
+                triggerAutoSync();
+            }
+        }
 
         function getSupabaseUrl() {
             const saved = localStorage.getItem(SB_URL_STORAGE_KEY);
@@ -432,7 +498,9 @@
                 return false;
             }
             try {
-                supabaseClient = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
+                if (!supabaseClient) {
+                    supabaseClient = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
+                }
                 return true;
             } catch (e) {
                 supabaseLastError = e.message;
@@ -445,20 +513,55 @@
 
         function updateSyncBadge() {
             const dot = document.getElementById('sync-status-dot');
+            const pill = document.getElementById('sync-status-pill');
             const sub = document.getElementById('settings-sync-subtitle');
             if (!dot) return;
-            if (supabaseConnected) {
+
+            const q = getSyncQueue();
+            const isOnline = navigator.onLine;
+
+            if (isSyncingNow) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse cursor-pointer';
+                if (pill) {
+                    pill.innerText = 'Syncing...';
+                    pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-400 cursor-pointer';
+                }
+                if (sub) sub.innerText = 'Synchronisiere mit Cloud...';
+                return;
+            }
+
+            if (q.dirty) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer shadow-sm shadow-amber-400/50';
+                dot.title = isOnline ? 'Warte auf Sync...' : 'Offline gespeichert - synct automatisch bei WLAN';
+                if (pill) {
+                    pill.innerText = isOnline ? 'Pending' : 'Offline · Lokal';
+                    pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 cursor-pointer';
+                }
+                if (sub) sub.innerText = isOnline ? 'Ungesyncte Änderungen bereit' : 'Offline · Änderungen lokal gesichert';
+            } else if (!isOnline) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 cursor-pointer';
+                dot.title = 'Offline-Modus (Alles synchron)';
+                if (pill) {
+                    pill.innerText = 'Offline';
+                    pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-darkcard border border-darkborder text-slate-400 cursor-pointer';
+                }
+                if (sub) sub.innerText = 'Offline-Modus · Daten lokal bereit';
+            } else if (supabaseConnected) {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-brand-500 cursor-pointer shadow-sm shadow-brand-500/50';
-                dot.title = 'Supabase verbunden';
-                if (sub) sub.innerText = 'Supabase Cloud: Verbunden';
-            } else if (getSupabaseUrl()) {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 cursor-pointer';
-                dot.title = 'Supabase Verbindungsfehler';
-                if (sub) sub.innerText = 'Supabase: Fehler (Setup -> Sync prüfen)';
+                dot.title = 'Alle Daten in der Cloud gesichert';
+                if (pill) {
+                    pill.innerText = 'Synced';
+                    pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-brand-500/15 border border-brand-500/30 text-brand-400 cursor-pointer';
+                }
+                if (sub) sub.innerText = 'Supabase Cloud: Alles synchron';
             } else {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer';
-                dot.title = 'Lokal aktiv - Project URL unter Setup -> Sync eintragen';
-                if (sub) sub.innerText = 'Lokal aktiv · Project URL fehlt';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 cursor-pointer';
+                dot.title = 'Verbindungsproblem - Lokal gespeichert';
+                if (pill) {
+                    pill.innerText = 'Lokal';
+                    pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-red-400 cursor-pointer';
+                }
+                if (sub) sub.innerText = 'Cloud nicht erreichbar (Lokal aktiv)';
             }
         }
 
@@ -481,56 +584,74 @@
         // --- DEFAULT SEED DATA ---
         function getDefaultDatabase() {
             return {
-                activeSplitId: 'split_default_5day',
+                activeSplitId: 'split_ppl_upper_arms',
                 exercises: [
-                    { id: 'ex_1', name: 'Lat Pulldown', weight: 105, sets: 3, reps: 10 },
-                    { id: 'ex_2', name: 'Incline Bench Press', weight: 50, sets: 3, reps: 8 },
-                    { id: 'ex_3', name: 'T-Bar Row (breit)', weight: 75, sets: 3, reps: 10 },
-                    { id: 'ex_4', name: 'Butterfly / Pec Deck', weight: 60, sets: 3, reps: 12 },
-                    { id: 'ex_5', name: 'Seated Row (eng)', weight: 85, sets: 3, reps: 10 },
-                    { id: 'ex_6', name: 'Seitheben', weight: 15, sets: 3, reps: 15 },
-                    { id: 'ex_7', name: 'Overhead Triceps Ext.', weight: 45, sets: 3, reps: 12 },
-                    { id: 'ex_8', name: 'Bicep Curls', weight: 30, sets: 3, reps: 10 },
-                    { id: 'ex_9', name: 'Triceps Pushdowns', weight: 40, sets: 3, reps: 12 },
-                    { id: 'ex_10', name: 'Hammer Curls', weight: 15, sets: 3, reps: 12 },
-                    { id: 'ex_11', name: 'Reverse Butterfly', weight: 45, sets: 2, reps: 15 },
-                    { id: 'ex_12', name: 'Beinpresse', weight: 181, sets: 3, reps: 10 },
-                    { id: 'ex_13', name: 'Beinstrecker', weight: 75, sets: 3, reps: 12 },
-                    { id: 'ex_14', name: 'Beinbeuger', weight: 85, sets: 3, reps: 12 },
-                    { id: 'ex_15', name: 'Wadenheben', weight: 181, sets: 3, reps: 15 }
+                    { id: 'ex_incline_press', name: 'Incline Bench Press (Maschine)', weight: 50, sets: 3, reps: 10 },
+                    { id: 'ex_pec_deck', name: 'Pec Deck Butterfly', weight: 60, sets: 3, reps: 12 },
+                    { id: 'ex_chest_press', name: 'Chest Press (Maschine)', weight: 55, sets: 3, reps: 10 },
+                    { id: 'ex_shoulder_press', name: 'Overhead Shoulder Press (Maschine)', weight: 40, sets: 3, reps: 10 },
+                    { id: 'ex_lat_raise_mach', name: 'Lateral Raise Maschine', weight: 20, sets: 4, reps: 15 },
+                    { id: 'ex_lat_pulldown_wide', name: 'Latzug (breiter Griff)', weight: 95, sets: 3, reps: 10 },
+                    { id: 'ex_lat_pulldown_mag', name: 'Latzug (MAG-Griff neutral)', weight: 90, sets: 3, reps: 10 },
+                    { id: 'ex_high_row_mach', name: 'High Row Maschine (unilateral)', weight: 75, sets: 3, reps: 10 },
+                    { id: 'ex_chest_supp_row', name: 'Brustgestütztes Rudern (Maschine)', weight: 80, sets: 3, reps: 10 },
+                    { id: 'ex_rev_butterfly', name: 'Reverse Butterfly', weight: 45, sets: 3, reps: 15 },
+                    { id: 'ex_preacher_curl', name: 'Preacher Curls (Maschine / EZ-Bar)', weight: 45, sets: 3, reps: 10 },
+                    { id: 'ex_cable_hammer_curl', name: 'Kabel-Hammercurls', weight: 25, sets: 3, reps: 12 },
+                    { id: 'ex_incline_db_curl', name: 'Incline Dumbbell Curls', weight: 14, sets: 3, reps: 12 },
+                    { id: 'ex_oh_triceps_ext', name: 'Overhead Trizeps-Extensions (Kabel)', weight: 45, sets: 3, reps: 12 },
+                    { id: 'ex_triceps_pushdown', name: 'Kabel-Trizepsdrücken (Pushdowns)', weight: 40, sets: 3, reps: 12 },
+                    { id: 'ex_dip_machine', name: 'Dip-Maschine / JM Press', weight: 65, sets: 3, reps: 10 },
+                    { id: 'ex_leg_press', name: 'Beinpresse', weight: 181, sets: 3, reps: 10 },
+                    { id: 'ex_leg_curl', name: 'Beinbeuger (sitzend)', weight: 85, sets: 3, reps: 12 },
+                    { id: 'ex_leg_ext', name: 'Beinstrecker', weight: 75, sets: 3, reps: 12 },
+                    { id: 'ex_hyperext', name: 'Hyperextensions', weight: 10, sets: 3, reps: 12 },
+                    { id: 'ex_calf_raise', name: 'Wadenheben', weight: 181, sets: 3, reps: 15 }
                 ],
                 exerciseHistory: [],
                 workoutTemplates: [
                     {
-                        id: 'tpl_chest_back',
-                        name: 'Brust & Rücken',
-                        description: 'Heavy Compound Focus',
-                        exerciseIds: ['ex_1', 'ex_2', 'ex_3', 'ex_4', 'ex_5']
+                        id: 'tpl_pplua_push',
+                        name: 'Push (Arm Focus)',
+                        description: 'Brust, vordere/seitliche Schulter & 2x Trizeps',
+                        exerciseIds: ['ex_incline_press', 'ex_pec_deck', 'ex_shoulder_press', 'ex_lat_raise_mach', 'ex_oh_triceps_ext', 'ex_triceps_pushdown']
                     },
                     {
-                        id: 'tpl_shoulders_arms',
-                        name: 'Schultern & Arme',
-                        description: 'Supersatz-System',
-                        exerciseIds: ['ex_6', 'ex_7', 'ex_8', 'ex_9', 'ex_10', 'ex_11']
+                        id: 'tpl_pplua_pull',
+                        name: 'Pull (Arm Focus)',
+                        description: 'Rückenbreite, hintere Schulter & 2x Bizeps',
+                        exerciseIds: ['ex_lat_pulldown_wide', 'ex_high_row_mach', 'ex_chest_supp_row', 'ex_rev_butterfly', 'ex_preacher_curl', 'ex_cable_hammer_curl']
                     },
                     {
-                        id: 'tpl_legs',
+                        id: 'tpl_pplua_legs',
                         name: 'Legs',
-                        description: 'Unterkörper Fokus',
-                        exerciseIds: ['ex_12', 'ex_13', 'ex_14', 'ex_15']
+                        description: 'Beinpresse, Beuger, Strecker, unterer Rücken & Waden',
+                        exerciseIds: ['ex_leg_press', 'ex_leg_curl', 'ex_leg_ext', 'ex_hyperext', 'ex_calf_raise']
+                    },
+                    {
+                        id: 'tpl_pplua_upper',
+                        name: 'Upper (V-Taper & Arme)',
+                        description: 'MAG-Griff Latzug, Chest Press, Maschine Rudern, Seitheben & Arme',
+                        exerciseIds: ['ex_lat_pulldown_mag', 'ex_chest_press', 'ex_chest_supp_row', 'ex_lat_raise_mach', 'ex_incline_db_curl', 'ex_triceps_pushdown']
+                    },
+                    {
+                        id: 'tpl_pplua_arms',
+                        name: 'Arms & Shoulders',
+                        description: 'Maximaler Pump für seitliche/hintere Schulter, Bizeps & Trizeps',
+                        exerciseIds: ['ex_lat_raise_mach', 'ex_preacher_curl', 'ex_oh_triceps_ext', 'ex_cable_hammer_curl', 'ex_dip_machine', 'ex_rev_butterfly']
                     }
                 ],
                 splits: [
                     {
-                        id: 'split_default_5day',
-                        name: '5-Tage Hypertrophie',
+                        id: 'split_ppl_upper_arms',
+                        name: 'PPL + Upper + Arms/Shoulders',
                         schedule: [
-                            'tpl_chest_back',
-                            'tpl_shoulders_arms',
-                            'tpl_legs',
-                            'tpl_chest_back',
-                            'tpl_shoulders_arms',
+                            'tpl_pplua_push',
+                            'tpl_pplua_pull',
+                            'tpl_pplua_legs',
                             null,
+                            'tpl_pplua_upper',
+                            'tpl_pplua_arms',
                             null
                         ]
                     }
@@ -551,7 +672,7 @@
 • 5g Kreatin-Monohydrat
 
 Zubereitung:
-1. Trockene Haferflocken zuerst 20 Sek. alleine zu feinem Mehl mixen (keine Stückchen!).
+1. Trockene Haferflocken zuerst 20 Sek. alleine zu feinem Mehl mixen.
 2. Milch, Whey, Erdnussmus, Beeren & Kreatin dazugeben.
 3. 45 Sek. cremig pürieren.`
                     },
@@ -563,10 +684,7 @@ Zubereitung:
                         protein: 10,
                         recipe: `Zutaten:
 • 3 Scheiben Vollkornbrot (~150g)
-• 15g Butter oder Frischkäse / Erdnussmus
-
-Zubereitung:
-Goldbraun toasten und gleichmäßig bestreichen.`
+• 15g Butter oder Frischkäse / Erdnussmus`
                     },
                     {
                         id: 'meal_3',
@@ -574,18 +692,12 @@ Goldbraun toasten und gleichmäßig bestreichen.`
                         desc: 'Mo/Mi/Fr: HelloFresh (~850 kcal) | Di/Do/Sa/So: Gebratener Hähnchen-Reis mit 3 Eiern',
                         kcal: 1020,
                         protein: 70,
-                        recipe: `Pro Portion (1/4 Batch Prep):
+                        recipe: `Pro Portion:
 • 250g Hähnchenbrustfilet
 • 150g Reis (Rohgewicht)
 • 3 ganze Eier
 • 125g TK-Gemüsemix
-• 15g Olivenöl + Sojasauce
-
-Batch-Prep (4 Portionen):
-1. 600g Reis kochen & abkühlen lassen.
-2. 1kg Hähnchen gewürfelt scharf anbraten.
-3. 12 Eier als Rührei braten.
-4. 500g Gemüse + kalten Reis mit Öl anbraten, alles mit Sojasauce mischen & auf 4 Dosen aufteilen.`
+• 15g Olivenöl + Sojasauce`
                     },
                     {
                         id: 'meal_4',
@@ -597,11 +709,7 @@ Batch-Prep (4 Portionen):
 • 300g Magerquark
 • 1 großer Apfel (~150g, gewürfelt)
 • 20g Mandeln / Walnüsse
-• 15g Honig oder Flavour Drops + Zimt
-• 60–80ml Sprudelwasser
-
-Zubereitung:
-Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig toppen.`
+• 15g Honig + Zimt`
                     }
                 ],
                 groceries: {
@@ -659,14 +767,15 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
         let selectedCalDateISO = todayISO;
         let currentSettingsTab = 'splits';
 
-        // --- LOCAL CACHE + SUPABASE CLOUD SYNC ENGINE ---
+        // --- LOCAL CACHE STORAGE ---
         function saveLocalCache() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
         }
 
         function loadLocalCache() {
             try {
-                const raw = localStorage.getItem(STORAGE_KEY);
+                // Migrate from v5 cache if v6 is empty
+                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gym_tracker_v5_cache');
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     db = { ...getDefaultDatabase(), ...parsed };
@@ -686,7 +795,161 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             }
         }
 
-        async function syncFromSupabase() {
+        // --- TWO-WAY OFFLINE-FIRST SYNC ENGINE ---
+        // Step 1: If local browser has offline changes (dirty === true), push them to Supabase FIRST.
+        // Step 2: Once local queue is flushed (or if clean), pull latest cloud state so PC & Phone stay identical.
+        async function pushDirtyQueueToSupabase() {
+            if (!initSupabaseClient()) return false;
+            const q = getSyncQueue();
+            if (!q.dirty) return true;
+
+            try {
+                // Process deletions first
+                if (q.deletedExercises.length > 0) {
+                    const { error } = await supabaseClient.from('exercises').delete().in('id', q.deletedExercises);
+                    if (error) throw error;
+                }
+                if (q.deletedTemplates.length > 0) {
+                    const { error } = await supabaseClient.from('workout_templates').delete().in('id', q.deletedTemplates);
+                    if (error) throw error;
+                }
+                if (q.deletedSplits.length > 0) {
+                    const { error } = await supabaseClient.from('splits').delete().in('id', q.deletedSplits);
+                    if (error) throw error;
+                }
+                if (q.deletedMeals.length > 0) {
+                    const { error } = await supabaseClient.from('meals').delete().in('id', q.deletedMeals);
+                    if (error) throw error;
+                }
+                if (q.deletedGroceries.length > 0) {
+                    const { error } = await supabaseClient.from('groceries').delete().in('id', q.deletedGroceries);
+                    if (error) throw error;
+                }
+
+                // Batch upsert all current local tables
+                if (db.exercises.length > 0) {
+                    const { error } = await supabaseClient.from('exercises').upsert(
+                        db.exercises.map(ex => ({
+                            id: ex.id,
+                            name: ex.name,
+                            weight: ex.weight,
+                            sets: ex.sets,
+                            reps: ex.reps
+                        }))
+                    );
+                    if (error) throw error;
+                }
+
+                if (db.exerciseHistory.length > 0) {
+                    const { error } = await supabaseClient.from('exercise_history').upsert(
+                        db.exerciseHistory.map(h => ({
+                            id: h.id,
+                            exercise_id: h.exercise_id,
+                            date_iso: h.date_iso,
+                            weight: h.weight,
+                            sets: h.sets,
+                            reps: h.reps
+                        }))
+                    );
+                    if (error) throw error;
+                }
+
+                if (db.workoutTemplates.length > 0) {
+                    const { error } = await supabaseClient.from('workout_templates').upsert(
+                        db.workoutTemplates.map(tpl => ({
+                            id: tpl.id,
+                            name: tpl.name,
+                            description: tpl.description || '',
+                            exercise_ids: tpl.exerciseIds || []
+                        }))
+                    );
+                    if (error) throw error;
+                }
+
+                if (db.splits.length > 0) {
+                    const { error } = await supabaseClient.from('splits').upsert(
+                        db.splits.map(sp => ({
+                            id: sp.id,
+                            name: sp.name,
+                            schedule: sp.schedule
+                        }))
+                    );
+                    if (error) throw error;
+                }
+
+                if (db.meals.length > 0) {
+                    const { error } = await supabaseClient.from('meals').upsert(
+                        db.meals.map((m, idx) => ({
+                            id: m.id,
+                            title: m.title,
+                            description: m.desc || '',
+                            kcal: m.kcal,
+                            protein: m.protein,
+                            recipe: m.recipe || '',
+                            sort_order: idx + 1
+                        }))
+                    );
+                    if (error) throw error;
+                }
+
+                const grocRows = [];
+                ['montag', 'freitag', 'vorrat'].forEach(cat => {
+                    (db.groceries[cat]?.items || []).forEach((item, idx) => {
+                        grocRows.push({
+                            id: item.id,
+                            category: cat,
+                            label: item.label,
+                            sort_order: idx + 1
+                        });
+                    });
+                });
+                if (grocRows.length > 0) {
+                    const { error } = await supabaseClient.from('groceries').upsert(grocRows);
+                    if (error) throw error;
+                }
+
+                const logRows = Object.entries(db.dailyLogs).map(([dateISO, log]) => ({
+                    date_iso: dateISO,
+                    completed_meals: log.completedMeals || [],
+                    completed_sets: log.completedSets || {},
+                    grocery_checks: log.groceryChecks || {},
+                    split_id: log.splitId || null,
+                    template_id: log.templateId || null
+                }));
+                if (logRows.length > 0) {
+                    const { error } = await supabaseClient.from('daily_logs').upsert(logRows);
+                    if (error) throw error;
+                }
+
+                const { error: stateErr } = await supabaseClient.from('app_state').upsert({
+                    id: 1,
+                    active_split_id: db.activeSplitId,
+                    monthly_grocery_month: db.monthlyGroceryMonth,
+                    monthly_grocery_checks: db.monthlyGroceryChecks
+                });
+                if (stateErr) throw stateErr;
+
+                // Clear dirty queue now that Supabase has everything
+                saveSyncQueue({
+                    dirty: false,
+                    deletedExercises: [],
+                    deletedTemplates: [],
+                    deletedSplits: [],
+                    deletedMeals: [],
+                    deletedGroceries: [],
+                    lastModified: null
+                });
+                return true;
+            } catch (err) {
+                console.warn('Offline queue flush postponed:', err.message);
+                supabaseLastError = err.message;
+                supabaseConnected = false;
+                updateSyncBadge();
+                return false;
+            }
+        }
+
+        async function pullCloudToLocal() {
             if (!initSupabaseClient()) return false;
             try {
                 const [
@@ -800,130 +1063,74 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                 supabaseLastError = '';
                 ensureTodayLog();
                 saveLocalCache();
-                updateSyncBadge();
                 return true;
             } catch (err) {
-                console.warn('Supabase sync warning:', err.message);
+                console.warn('Cloud pull skipped (offline):', err.message);
                 supabaseConnected = false;
                 supabaseLastError = err.message;
+                return false;
+            }
+        }
+
+        async function triggerAutoSync() {
+            if (isSyncingNow) return false;
+            if (!navigator.onLine) {
+                updateSyncBadge();
+                return false;
+            }
+            if (!initSupabaseClient()) return false;
+
+            isSyncingNow = true;
+            updateSyncBadge();
+
+            try {
+                // 1. Push any local offline edits FIRST so gym changes are never overwritten
+                const pushed = await pushDirtyQueueToSupabase();
+                if (!pushed) {
+                    isSyncingNow = false;
+                    updateSyncBadge();
+                    return false;
+                }
+
+                // 2. Pull latest cloud state
+                const pulled = await pullCloudToLocal();
+                isSyncingNow = false;
+                updateSyncBadge();
+
+                if (pulled) {
+                    renderAll();
+                    if (!document.getElementById('settings-modal').classList.contains('hidden') && currentSettingsTab === 'data') {
+                        renderSettingsData();
+                    }
+                }
+                return pulled;
+            } catch (e) {
+                isSyncingNow = false;
+                supabaseConnected = false;
                 updateSyncBadge();
                 return false;
             }
         }
 
-        // Targeted Supabase Upserts / Deletes (fire-and-forget + local cache)
-        async function sbUpsertExercise(ex) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('exercises').upsert({
-                id: ex.id,
-                name: ex.name,
-                weight: ex.weight,
-                sets: ex.sets,
-                reps: ex.reps
-            });
-        }
-
-        async function sbDeleteExercise(exId) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('exercises').delete().eq('id', exId);
-        }
-
-        async function sbUpsertHistoryEntry(entry) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('exercise_history').upsert({
-                id: entry.id,
-                exercise_id: entry.exercise_id,
-                date_iso: entry.date_iso,
-                weight: entry.weight,
-                sets: entry.sets,
-                reps: entry.reps
-            });
-        }
-
-        async function sbUpsertTemplate(tpl) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('workout_templates').upsert({
-                id: tpl.id,
-                name: tpl.name,
-                description: tpl.description || '',
-                exercise_ids: tpl.exerciseIds || []
-            });
-        }
-
-        async function sbDeleteTemplate(tplId) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('workout_templates').delete().eq('id', tplId);
-        }
-
-        async function sbUpsertSplit(split) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('splits').upsert({
-                id: split.id,
-                name: split.name,
-                schedule: split.schedule
-            });
-        }
-
-        async function sbDeleteSplit(splitId) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('splits').delete().eq('id', splitId);
-        }
-
-        async function sbUpsertMeal(meal, sortOrder) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('meals').upsert({
-                id: meal.id,
-                title: meal.title,
-                description: meal.desc || '',
-                kcal: meal.kcal,
-                protein: meal.protein,
-                recipe: meal.recipe || '',
-                sort_order: sortOrder
-            });
-        }
-
-        async function sbDeleteMeal(mealId) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('meals').delete().eq('id', mealId);
-        }
-
-        async function sbUpsertGrocery(category, item, sortOrder) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('groceries').upsert({
-                id: item.id,
-                category,
-                label: item.label,
-                sort_order: sortOrder
-            });
-        }
-
-        async function sbDeleteGrocery(itemId) {
-            if (!supabaseClient) return;
-            await supabaseClient.from('groceries').delete().eq('id', itemId);
-        }
-
-        async function sbUpsertDailyLog(dateISO) {
-            if (!supabaseClient || !db.dailyLogs[dateISO]) return;
-            const log = db.dailyLogs[dateISO];
-            await supabaseClient.from('daily_logs').upsert({
-                date_iso: dateISO,
-                completed_meals: log.completedMeals || [],
-                completed_sets: log.completedSets || {},
-                grocery_checks: log.groceryChecks || {},
-                split_id: log.splitId || null,
-                template_id: log.templateId || null
-            });
-        }
-
-        async function sbUpsertAppState() {
-            if (!supabaseClient) return;
-            await supabaseClient.from('app_state').upsert({
-                id: 1,
-                active_split_id: db.activeSplitId,
-                monthly_grocery_month: db.monthlyGroceryMonth,
-                monthly_grocery_checks: db.monthlyGroceryChecks
-            });
-        }
+        // Automatic background listeners when phone regains Wi-Fi / cellular or tab reopens
+        window.addEventListener('online', () => {
+            updateSyncBadge();
+            triggerAutoSync();
+        });
+        window.addEventListener('offline', () => {
+            updateSyncBadge();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && navigator.onLine) {
+                triggerAutoSync();
+            }
+        });
+        // Periodic background check every 30s when online & dirty
+        setInterval(() => {
+            if (navigator.onLine && getSyncQueue().dirty && !isSyncingNow) {
+                triggerAutoSync();
+            }
+        }, 30000);
 
         // Record Exercise Progress Snapshot (1 entry per exercise per date, updated live on changes)
         function recordExerciseHistorySnapshot(ex) {
@@ -948,7 +1155,6 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                 };
                 db.exerciseHistory.unshift(entry);
             }
-            sbUpsertHistoryEntry(entry);
         }
 
         function ensureTodayLog() {
@@ -1004,10 +1210,8 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             document.getElementById('current-date-banner').innerText = todayObj.toLocaleDateString('de-DE', options);
             loadLocalCache();
             renderAll();
-            const synced = await syncFromSupabase();
-            if (synced) {
-                renderAll();
-            }
+            updateSyncBadge();
+            await triggerAutoSync();
         }
 
         function renderAll() {
@@ -1320,7 +1524,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             body.innerHTML = html;
         }
 
-        // --- 3. WORKOUT TAB (MASTER EXERCISE PERSISTENCE + PROGRESS HISTORY) ---
+        // --- 3. WORKOUT TAB ---
         function renderWorkoutTab(dayIdx) {
             activeWorkoutDayIdx = dayIdx;
             const split = getActiveSplit();
@@ -1359,7 +1563,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (dayIdx === todayMonIdx && log.templateId !== tpl.id) {
                 log.templateId = tpl.id;
                 saveLocalCache();
-                sbUpsertDailyLog(todayISO);
+                markLocalDirty();
             }
 
             let totalSets = 0;
@@ -1387,7 +1591,6 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             }
             const allChecked = doneCount === ex.sets && ex.sets > 0;
 
-            // Header with Exercise Name + History Button + Quick-Check "Alle" button
             const header = document.createElement('div');
             header.className = 'flex justify-between items-center gap-2';
             header.innerHTML = `
@@ -1405,7 +1608,6 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                 </button>
             `;
 
-            // Master Exercise Inputs: Weight (kg) | Sets | Reps
             const controls = document.createElement('div');
             controls.className = 'grid grid-cols-3 gap-2';
             controls.innerHTML = `
@@ -1429,7 +1631,6 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                 </div>
             `;
 
-            // Individual Set Buttons
             const setsRow = document.createElement('div');
             setsRow.className = 'flex items-center gap-2.5 pt-2.5 border-t border-darkborder/50 flex-wrap';
             for (let i = 1; i <= ex.sets; i++) {
@@ -1448,7 +1649,6 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             return div;
         }
 
-        // Updates master exercise in Supabase + records progress snapshot
         function updateMasterExercise(exId, field, rawVal) {
             const ex = getExerciseById(exId);
             if (!ex) return;
@@ -1466,7 +1666,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
 
             recordExerciseHistorySnapshot(ex);
             saveLocalCache();
-            sbUpsertExercise(ex);
+            markLocalDirty();
 
             renderWorkoutTab(activeWorkoutDayIdx);
             renderDashboard();
@@ -1485,7 +1685,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             }
 
             saveLocalCache();
-            sbUpsertDailyLog(todayISO);
+            markLocalDirty();
             renderWorkoutTab(activeWorkoutDayIdx);
             renderDashboard();
             renderCalendar();
@@ -1511,7 +1711,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             }
 
             saveLocalCache();
-            sbUpsertDailyLog(todayISO);
+            markLocalDirty();
             renderWorkoutTab(activeWorkoutDayIdx);
             renderDashboard();
             renderCalendar();
@@ -1641,8 +1841,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                     if (navigator.vibrate) navigator.vibrate(15);
                     checkStore[item.id] = !checkStore[item.id];
                     saveLocalCache();
-                    if (tabKey === 'vorrat') sbUpsertAppState();
-                    else sbUpsertDailyLog(todayISO);
+                    markLocalDirty();
                     renderGroceryTab(tabKey);
                     renderDashboard();
                 };
@@ -1725,7 +1924,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (idx > -1) todayLog.completedMeals.splice(idx, 1);
             else todayLog.completedMeals.push(mealId);
             saveLocalCache();
-            sbUpsertDailyLog(todayISO);
+            markLocalDirty();
             renderNutritionTab();
             renderDashboard();
             renderCalendar();
@@ -1846,8 +2045,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             db.splits.push(newSplit);
             db.activeSplitId = newSplit.id;
             saveLocalCache();
-            sbUpsertSplit(newSplit);
-            sbUpsertAppState();
+            markLocalDirty();
             renderSettingsSplits();
         }
 
@@ -1858,8 +2056,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             todayLog.splitId = split.id;
             todayLog.templateId = split.schedule[todayMonIdx];
             saveLocalCache();
-            sbUpsertAppState();
-            sbUpsertDailyLog(todayISO);
+            markLocalDirty();
             renderSettingsSplits();
         }
 
@@ -1870,8 +2067,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                 db.activeSplitId = db.splits[0].id;
             }
             saveLocalCache();
-            sbDeleteSplit(splitId);
-            sbUpsertAppState();
+            markLocalDirty('deletedSplits', splitId);
             renderSettingsSplits();
         }
 
@@ -1882,23 +2078,21 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (split.id === db.activeSplitId && dayIdx === todayMonIdx) {
                 const todayLog = getLogForDate(todayISO);
                 todayLog.templateId = split.schedule[dayIdx];
-                sbUpsertDailyLog(todayISO);
             }
             saveLocalCache();
-            sbUpsertSplit(split);
+            markLocalDirty();
         }
 
-        // B. Workout Templates with Live Autocomplete Search
+        // B. Workout Templates
         function renderSettingsTemplates() {
             const body = document.getElementById('settings-body');
             let html = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
                     <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-calendar-plus text-brand-400 mr-1.5"></i>Neuen Trainingstag anlegen</h3>
-                    <p class="text-[11px] text-slate-400">Erstelle z. B. "Push 1" oder "Pull 1" und füge Übungen per Live-Suche hinzu.</p>
                     <div class="space-y-2">
                         <input type="text" id="new-tpl-name" placeholder="Name (z. B. Push 1)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
                         <div class="flex gap-2">
-                            <input type="text" id="new-tpl-desc" placeholder="Fokus (optional, z. B. Brust & Schulter)" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                            <input type="text" id="new-tpl-desc" placeholder="Fokus (optional)" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
                             <button onclick="createWorkoutTemplate()" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Anlegen</button>
                         </div>
                     </div>
@@ -1917,7 +2111,6 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                             <button onclick="deleteWorkoutTemplate('${tpl.id}')" class="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>
                         </div>
 
-                        <!-- Assigned Exercises -->
                         <div class="space-y-2">
                             ${linkedExercises.length === 0 ? '<p class="text-[11px] text-slate-500 italic">Noch keine Übungen hinzugefügt.</p>' : ''}
                             ${linkedExercises.map((ex, idx) => `
@@ -1926,12 +2119,11 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                                         <p class="text-xs font-bold text-white truncate">${idx + 1}. ${ex.name}</p>
                                         <p class="text-[10px] text-slate-400">${ex.weight} kg · ${ex.sets} Sätze · ${ex.reps} Reps</p>
                                     </div>
-                                    <button onclick="unlinkExerciseFromTemplate('${tpl.id}', '${ex.id}')" class="text-slate-500 hover:text-red-400 px-2 py-1 text-xs" title="Aus diesem Tag entfernen"><i class="fa-solid fa-xmark"></i></button>
+                                    <button onclick="unlinkExerciseFromTemplate('${tpl.id}', '${ex.id}')" class="text-slate-500 hover:text-red-400 px-2 py-1 text-xs"><i class="fa-solid fa-xmark"></i></button>
                                 </div>
                             `).join('')}
                         </div>
 
-                        <!-- Smart Live Autocomplete Search to Add Exercise -->
                         <div class="pt-2 border-t border-darkborder/40 space-y-2">
                             <p class="text-[10px] font-bold uppercase text-brand-400"><i class="fa-solid fa-magnifying-glass mr-1"></i>Übung suchen & hinzufügen</p>
                             <div class="relative">
@@ -1939,7 +2131,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                                        id="search-ex-input-${tpl.id}"
                                        onfocus="filterTemplateExerciseSuggestions('${tpl.id}')"
                                        oninput="filterTemplateExerciseSuggestions('${tpl.id}')"
-                                       placeholder="Übung tippen (z. B. B für Bicep Curls)..."
+                                       placeholder="Übung tippen..."
                                        autocomplete="off"
                                        class="w-full bg-darkbg border border-darkborder focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white outline-none">
                                 <div id="search-ex-results-${tpl.id}" class="mt-1.5 space-y-1 max-h-44 overflow-y-auto"></div>
@@ -1959,7 +2151,6 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (!tpl || !input || !box) return;
 
             const query = input.value.trim().toLowerCase();
-
             const available = db.exercises.filter(e => !tpl.exerciseIds.includes(e.id));
             const prefixMatches = available.filter(e => e.name.toLowerCase().startsWith(query));
             const substringMatches = query
@@ -1989,7 +2180,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                             class="w-full flex items-center justify-between bg-brand-600/20 hover:bg-brand-600/30 border border-brand-500/40 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.99]">
                         <div>
                             <p class="text-xs font-bold text-brand-400">+ "${displayLabel}" neu anlegen</p>
-                            <p class="text-[10px] text-slate-300">Wird in Datenbank gespeichert & hinzugefügt</p>
+                            <p class="text-[10px] text-slate-300">Wird lokal gespeichert & bei Netz gesynct</p>
                         </div>
                         <i class="fa-solid fa-circle-plus text-brand-400 text-sm"></i>
                     </button>
@@ -2005,7 +2196,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (!tpl.exerciseIds.includes(exId)) {
                 tpl.exerciseIds.push(exId);
                 saveLocalCache();
-                sbUpsertTemplate(tpl);
+                markLocalDirty();
             }
             renderSettingsTemplates();
         }
@@ -2027,14 +2218,13 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                     reps: 10
                 };
                 db.exercises.push(existing);
-                sbUpsertExercise(existing);
             }
 
             if (!tpl.exerciseIds.includes(existing.id)) {
                 tpl.exerciseIds.push(existing.id);
-                sbUpsertTemplate(tpl);
             }
             saveLocalCache();
+            markLocalDirty();
             renderSettingsTemplates();
         }
 
@@ -2050,20 +2240,18 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             };
             db.workoutTemplates.push(newTpl);
             saveLocalCache();
-            sbUpsertTemplate(newTpl);
+            markLocalDirty();
             renderSettingsTemplates();
         }
 
         function deleteWorkoutTemplate(tplId) {
-            if (!confirm('Dieses Workout-Template löschen? (Die Übungen bleiben in deiner Datenbank erhalten)')) return;
+            if (!confirm('Dieses Workout-Template löschen?')) return;
             db.workoutTemplates = db.workoutTemplates.filter(t => t.id !== tplId);
             db.splits.forEach(s => {
-                const before = JSON.stringify(s.schedule);
                 s.schedule = s.schedule.map(id => id === tplId ? null : id);
-                if (JSON.stringify(s.schedule) !== before) sbUpsertSplit(s);
             });
             saveLocalCache();
-            sbDeleteTemplate(tplId);
+            markLocalDirty('deletedTemplates', tplId);
             renderSettingsTemplates();
         }
 
@@ -2072,7 +2260,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (!tpl) return;
             tpl.exerciseIds = tpl.exerciseIds.filter(id => id !== exId);
             saveLocalCache();
-            sbUpsertTemplate(tpl);
+            markLocalDirty();
             renderSettingsTemplates();
         }
 
@@ -2082,9 +2270,8 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             let html = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
                     <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-database text-brand-400 mr-1.5"></i>Neue Übung anlegen</h3>
-                    <p class="text-[11px] text-slate-400">Jede Übung existiert einmal in Supabase. Gewicht, Sätze & Reps bleiben dauerhaft gespeichert.</p>
                     <div class="grid grid-cols-12 gap-1.5">
-                        <input type="text" id="master-ex-name" placeholder="Name (z. B. Bicep Curls)" class="col-span-5 bg-darkbg border border-darkborder rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+                        <input type="text" id="master-ex-name" placeholder="Name" class="col-span-5 bg-darkbg border border-darkborder rounded-xl px-2.5 py-2 text-xs text-white outline-none">
                         <input type="number" id="master-ex-weight" placeholder="kg" value="25" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
                         <input type="number" id="master-ex-sets" placeholder="Sätze" value="3" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
                         <input type="number" id="master-ex-reps" placeholder="Reps" value="10" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
@@ -2143,7 +2330,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             db.exercises.push(newEx);
             recordExerciseHistorySnapshot(newEx);
             saveLocalCache();
-            sbUpsertExercise(newEx);
+            markLocalDirty();
             renderSettingsExercises();
         }
 
@@ -2151,13 +2338,10 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (!confirm('Diese Übung komplett aus der Datenbank löschen?')) return;
             db.exercises = db.exercises.filter(e => e.id !== exId);
             db.workoutTemplates.forEach(t => {
-                if (t.exerciseIds.includes(exId)) {
-                    t.exerciseIds = t.exerciseIds.filter(id => id !== exId);
-                    sbUpsertTemplate(t);
-                }
+                t.exerciseIds = t.exerciseIds.filter(id => id !== exId);
             });
             saveLocalCache();
-            sbDeleteExercise(exId);
+            markLocalDirty('deletedExercises', exId);
             renderSettingsExercises();
         }
 
@@ -2168,13 +2352,13 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
                     <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-utensils text-amber-400 mr-1.5"></i>Neue Mahlzeit hinzufügen</h3>
                     <div class="space-y-2">
-                        <input type="text" id="new-meal-title" placeholder="Titel (z. B. Post-Workout Shake)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
-                        <input type="text" id="new-meal-desc" placeholder="Kurzbeschreibung / Zutaten" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <input type="text" id="new-meal-title" placeholder="Titel" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <input type="text" id="new-meal-desc" placeholder="Kurzbeschreibung" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
                         <div class="grid grid-cols-2 gap-2">
                             <input type="number" id="new-meal-kcal" placeholder="Kalorien (kcal)" class="bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
                             <input type="number" id="new-meal-prot" placeholder="Protein (g)" class="bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
                         </div>
-                        <textarea id="new-meal-recipe" rows="2" placeholder="Rezept / Zubereitung (optional)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
+                        <textarea id="new-meal-recipe" rows="2" placeholder="Rezept (optional)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
                         <button onclick="addNewMeal()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Mahlzeit speichern</button>
                     </div>
                 </div>
@@ -2214,7 +2398,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             };
             db.meals.push(newMeal);
             saveLocalCache();
-            sbUpsertMeal(newMeal, db.meals.length);
+            markLocalDirty();
             renderSettingsMeals();
         }
 
@@ -2222,7 +2406,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             if (!confirm('Diese Mahlzeit wirklich entfernen?')) return;
             db.meals = db.meals.filter(m => m.id !== mealId);
             saveLocalCache();
-            sbDeleteMeal(mealId);
+            markLocalDirty('deletedMeals', mealId);
             renderSettingsMeals();
         }
 
@@ -2248,7 +2432,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                             `).join('')}
                         </div>
                         <div class="flex gap-2 pt-1">
-                            <input type="text" id="g-add-${key}" placeholder="Neues Produkt hinzufügen..." class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                            <input type="text" id="g-add-${key}" placeholder="Neues Produkt..." class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
                             <button onclick="addGroceryItem('${key}')" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">+</button>
                         </div>
                     </div>
@@ -2265,43 +2449,51 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             const newItem = { id: generateId('gi'), label };
             db.groceries[listKey].items.push(newItem);
             saveLocalCache();
-            sbUpsertGrocery(listKey, newItem, db.groceries[listKey].items.length);
+            markLocalDirty();
             renderSettingsGroceries();
         }
 
         function removeGroceryItem(listKey, itemId) {
             db.groceries[listKey].items = db.groceries[listKey].items.filter(i => i.id !== itemId);
             saveLocalCache();
-            sbDeleteGrocery(itemId);
+            markLocalDirty('deletedGroceries', itemId);
             renderSettingsGroceries();
         }
 
-        // F. Supabase Sync & Backup
+        // F. Offline-First Sync & Backup
         function renderSettingsData() {
             const body = document.getElementById('settings-body');
             const currentUrl = getSupabaseUrl();
-            const statusHtml = supabaseConnected
-                ? `<span class="text-xs font-bold text-brand-400"><i class="fa-solid fa-circle-check mr-1"></i>Verbunden mit Supabase</span>`
-                : currentUrl
-                    ? `<span class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Fehler: ${supabaseLastError || 'Verbindung fehlgeschlagen'}</span>`
-                    : `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-circle-info mr-1"></i>Project URL eintragen zum Verbinden</span>`;
+            const q = getSyncQueue();
+            const isOnline = navigator.onLine;
+
+            let statusHtml = '';
+            if (q.dirty) {
+                statusHtml = `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-clock mr-1"></i>Lokal gespeichert (wartet auf Netz)</span>`;
+            } else if (!isOnline) {
+                statusHtml = `<span class="text-xs font-bold text-slate-400"><i class="fa-solid fa-plane mr-1"></i>Offline (Alles synchron)</span>`;
+            } else if (supabaseConnected) {
+                statusHtml = `<span class="text-xs font-bold text-brand-400"><i class="fa-solid fa-circle-check mr-1"></i>Cloud & Browser synchron</span>`;
+            } else {
+                statusHtml = `<span class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${supabaseLastError || 'Offline'}</span>`;
+            }
 
             body.innerHTML = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
-                    <div class="flex justify-between items-center">
-                        <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-cloud text-brand-400 mr-1.5"></i>Supabase Verbindung</h3>
+                    <div class="flex justify-between items-center gap-2">
+                        <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-cloud text-brand-400 mr-1.5"></i>Auto-Sync Status</h3>
                         ${statusHtml}
                     </div>
                     <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Project URL & Publishable Key sind fertig hinterlegt. Du kannst hier jederzeit neu synchronisieren oder deinen lokalen Stand in die Cloud pushen:
+                        Alle Haken & Gewichte landen zuerst sicher im Browser. Sobald dein Handy wieder WLAN/Internet hat, werden alle lokalen Änderungen automatisch in die Supabase-Datenbank hochgeladen.
                     </p>
                     <div class="space-y-2">
                         <input type="url" id="sb-url-input" value="${currentUrl}" placeholder="https://dein-projekt.supabase.co" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-brand-500">
                         <div class="grid grid-cols-2 gap-2">
                             <button onclick="saveAndTestSupabaseUrl()" class="py-2.5 px-3 rounded-xl bg-brand-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
-                                <i class="fa-solid fa-plug"></i> Verbinden & Sync
+                                <i class="fa-solid fa-arrows-rotate"></i> Jetzt Syncen
                             </button>
-                            <button onclick="pushAllLocalToSupabase()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
+                            <button onclick="forcePushAllToCloud()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
                                 <i class="fa-solid fa-cloud-arrow-up"></i> Lokal → Cloud
                             </button>
                         </div>
@@ -2326,35 +2518,17 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
             const input = document.getElementById('sb-url-input');
             const url = input ? input.value.trim() : '';
             localStorage.setItem(SB_URL_STORAGE_KEY, url);
-            await syncFromSupabase();
+            supabaseClient = null;
+            await triggerAutoSync();
             renderSettingsData();
-            renderAll();
         }
 
-        async function pushAllLocalToSupabase() {
-            if (!initSupabaseClient()) {
-                alert('Bitte zuerst deine Supabase Project URL eingeben.');
-                return;
-            }
-            try {
-                for (const ex of db.exercises) await sbUpsertExercise(ex);
-                for (const h of db.exerciseHistory) await sbUpsertHistoryEntry(h);
-                for (const tpl of db.workoutTemplates) await sbUpsertTemplate(tpl);
-                for (const sp of db.splits) await sbUpsertSplit(sp);
-                for (let i = 0; i < db.meals.length; i++) await sbUpsertMeal(db.meals[i], i + 1);
-                for (const cat of ['montag', 'freitag', 'vorrat']) {
-                    const items = db.groceries[cat].items;
-                    for (let i = 0; i < items.length; i++) await sbUpsertGrocery(cat, items[i], i + 1);
-                }
-                await sbUpsertAppState();
-                await sbUpsertDailyLog(todayISO);
-                supabaseConnected = true;
-                updateSyncBadge();
-                alert('Alle lokalen Daten erfolgreich nach Supabase hochgeladen!');
-                renderSettingsData();
-            } catch (e) {
-                alert('Upload Fehler: ' + e.message);
-            }
+        async function forcePushAllToCloud() {
+            markLocalDirty();
+            const ok = await triggerAutoSync();
+            if (ok) alert('Alle lokalen Daten erfolgreich nach Supabase hochgeladen!');
+            else alert('Keine Verbindung möglich – Änderungen bleiben lokal gespeichert und werden hochgeladen, sobald wieder Internet da ist.');
+            renderSettingsData();
         }
 
         function exportBackupJSON() {
@@ -2368,7 +2542,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
         }
 
         function resetTodayProgress() {
-            if (!confirm('Heutige Haken (Workouts & Essen) zurücksetzen? Deine gespeicherten Gewichte, Sätze und Reps bleiben erhalten.')) return;
+            if (!confirm('Heutige Haken (Workouts & Essen) zurücksetzen?')) return;
             const activeSplit = getActiveSplit();
             db.dailyLogs[todayISO] = {
                 completedMeals: [],
@@ -2378,7 +2552,7 @@ Quark mit Sprudelwasser cremig rühren, Apfel würfeln und mit Nüssen & Honig t
                 templateId: activeSplit ? activeSplit.schedule[todayMonIdx] : null
             };
             saveLocalCache();
-            sbUpsertDailyLog(todayISO);
+            markLocalDirty();
             closeSettingsModal();
         }
 

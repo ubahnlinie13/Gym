@@ -441,7 +441,7 @@
         </div>
     </nav>
 
-    <!-- JAVASCRIPT LOGIC (OFFLINE-FIRST + AUTO-SYNC QUEUE + SUPABASE) -->
+    <!-- JAVASCRIPT LOGIC (OFFLINE-FIRST + AUTH + AUTO-SYNC QUEUE + SUPABASE) -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -466,6 +466,8 @@
         const MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
         let supabaseClient = null;
+        let supabaseSession = null;
+        let authRequired = false;
         let supabaseConnected = false;
         let isSyncing = false;
         let supabaseError = '';
@@ -535,7 +537,18 @@
             }
             try {
                 if (!supabaseClient) {
-                    supabaseClient = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
+                    supabaseClient = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY, {
+                        auth: {
+                            persistSession: true,
+                            autoRefreshToken: true,
+                            detectSessionInUrl: false
+                        }
+                    });
+                    supabaseClient.auth.onAuthStateChange((_event, session) => {
+                        supabaseSession = session;
+                        authRequired = !session;
+                        updateSyncBadge();
+                    });
                 }
                 return true;
             } catch (err) {
@@ -545,6 +558,88 @@
                 updateSyncBadge();
                 return false;
             }
+        }
+
+        function isAuthError(err) {
+            if (!err) return false;
+            const status = err.status || err.statusCode;
+            const code = String(err.code || '');
+            const msg = String(err.message || '').toLowerCase();
+            return (
+                status === 401 ||
+                status === 403 ||
+                code === '42501' ||
+                code === 'PGRST301' ||
+                msg.includes('jwt') ||
+                msg.includes('row-level security') ||
+                msg.includes('permission denied') ||
+                msg.includes('unauthorized')
+            );
+        }
+
+        async function refreshSupabaseSession() {
+            if (!initSupabaseClient()) return null;
+            try {
+                const { data, error } = await supabaseClient.auth.getSession();
+                if (error) throw error;
+                supabaseSession = data.session || null;
+                authRequired = !supabaseSession;
+                return supabaseSession;
+            } catch (err) {
+                console.warn('Session check failed:', err.message);
+                return supabaseSession;
+            }
+        }
+
+        async function signInOwner() {
+            const emailEl = document.getElementById('auth-email-input');
+            const passEl = document.getElementById('auth-password-input');
+            const msgEl = document.getElementById('auth-status-msg');
+            const email = emailEl ? emailEl.value.trim() : '';
+            const password = passEl ? passEl.value : '';
+
+            if (!email || !password) {
+                if (msgEl) {
+                    msgEl.className = 'text-[11px] font-semibold text-amber-400';
+                    msgEl.innerText = 'Enter your email and password.';
+                }
+                return;
+            }
+
+            if (!initSupabaseClient()) return;
+
+            if (msgEl) {
+                msgEl.className = 'text-[11px] font-semibold text-slate-300';
+                msgEl.innerText = 'Signing in...';
+            }
+
+            try {
+                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                supabaseSession = data.session;
+                authRequired = false;
+                supabaseError = '';
+                updateSyncBadge();
+                await triggerAutoSync();
+                renderSettingsSync();
+            } catch (err) {
+                supabaseError = err.message;
+                if (msgEl) {
+                    msgEl.className = 'text-[11px] font-semibold text-red-400';
+                    msgEl.innerText = err.message || 'Sign-in failed.';
+                }
+                updateSyncBadge();
+            }
+        }
+
+        async function signOutOwner() {
+            if (!initSupabaseClient()) return;
+            await supabaseClient.auth.signOut();
+            supabaseSession = null;
+            authRequired = true;
+            supabaseConnected = false;
+            updateSyncBadge();
+            renderSettingsSync();
         }
 
         function updateSyncBadge() {
@@ -563,6 +658,16 @@
                     pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-400 cursor-pointer';
                 }
                 if (subtitle) subtitle.innerText = 'Syncing with Supabase...';
+                return;
+            }
+
+            if (authRequired) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer';
+                if (pill) {
+                    pill.innerText = 'Sign In';
+                    pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 cursor-pointer';
+                }
+                if (subtitle) subtitle.innerText = queue.dirty ? 'Sign in to sync queued edits' : 'Sign in once to enable cloud sync';
                 return;
             }
 
@@ -1005,6 +1110,14 @@ Instructions:
             const queue = getSyncQueue();
             if (!queue.dirty) return true;
 
+            const session = await refreshSupabaseSession();
+            if (!session) {
+                authRequired = true;
+                supabaseConnected = false;
+                updateSyncBadge();
+                return false;
+            }
+
             try {
                 if (queue.deletedExercises.length > 0) {
                     const { error } = await supabaseClient.from('exercises').delete().in('id', queue.deletedExercises);
@@ -1071,7 +1184,6 @@ Instructions:
                         db.splits.map(sp => ({
                             id: sp.id,
                             name: sp.name,
-                            cadence: sp.cadence || 'weekly',
                             schedule: sp.schedule
                         }))
                     );
@@ -1125,8 +1237,6 @@ Instructions:
                 const { error: stateErr } = await supabaseClient.from('app_state').upsert({
                     id: 1,
                     active_split_id: db.activeSplitId,
-                    anchor_monday_iso: db.anchorMondayISO,
-                    locked_day_slot: db.lockedDaySlot,
                     monthly_grocery_month: db.monthlyGroceryMonth,
                     monthly_grocery_checks: db.monthlyGroceryChecks
                 });
@@ -1144,6 +1254,7 @@ Instructions:
                 return true;
             } catch (err) {
                 console.warn('Queue flush postponed:', err.message);
+                if (isAuthError(err)) authRequired = true;
                 supabaseError = err.message;
                 supabaseConnected = false;
                 updateSyncBadge();
@@ -1153,6 +1264,14 @@ Instructions:
 
         async function pullSupabaseToLocal() {
             if (!initSupabaseClient()) return false;
+            const session = await refreshSupabaseSession();
+            if (!session) {
+                authRequired = true;
+                supabaseConnected = false;
+                updateSyncBadge();
+                return false;
+            }
+
             try {
                 const [exRes, tplRes, splitRes, mealRes, grocRes, logsRes, stateRes, histRes] = await Promise.all([
                     supabaseClient.from('exercises').select('*').order('created_at', { ascending: true }),
@@ -1234,8 +1353,6 @@ Instructions:
 
                 if (stateRes.data) {
                     if (stateRes.data.active_split_id) db.activeSplitId = stateRes.data.active_split_id;
-                    if (stateRes.data.anchor_monday_iso) db.anchorMondayISO = stateRes.data.anchor_monday_iso;
-                    if (stateRes.data.locked_day_slot !== undefined) db.lockedDaySlot = stateRes.data.locked_day_slot;
                     if (stateRes.data.monthly_grocery_month === currentMonthKey) {
                         db.monthlyGroceryMonth = currentMonthKey;
                         db.monthlyGroceryChecks = stateRes.data.monthly_grocery_checks || {};
@@ -1253,6 +1370,7 @@ Instructions:
                     }));
                 }
 
+                authRequired = false;
                 supabaseConnected = true;
                 supabaseError = '';
                 ensureTodayLog();
@@ -1260,6 +1378,7 @@ Instructions:
                 return true;
             } catch (err) {
                 console.warn('Cloud pull skipped:', err.message);
+                if (isAuthError(err)) authRequired = true;
                 supabaseConnected = false;
                 supabaseError = err.message;
                 return false;
@@ -1272,6 +1391,14 @@ Instructions:
                 return false;
             }
             if (!initSupabaseClient()) return false;
+
+            const session = await refreshSupabaseSession();
+            if (!session) {
+                authRequired = true;
+                supabaseConnected = false;
+                updateSyncBadge();
+                return false;
+            }
 
             isSyncing = true;
             updateSyncBadge();
@@ -1295,6 +1422,7 @@ Instructions:
                 return pulled;
             } catch (err) {
                 isSyncing = false;
+                if (isAuthError(err)) authRequired = true;
                 supabaseConnected = false;
                 updateSyncBadge();
                 return false;
@@ -1307,7 +1435,7 @@ Instructions:
             if (document.visibilityState === 'visible' && navigator.onLine) triggerAutoSync();
         });
         setInterval(() => {
-            if (navigator.onLine && getSyncQueue().dirty && !isSyncing) triggerAutoSync();
+            if (navigator.onLine && getSyncQueue().dirty && !isSyncing && !authRequired) triggerAutoSync();
         }, 30000);
 
         // =========================================================================
@@ -1369,6 +1497,7 @@ Instructions:
             activeWorkoutWeekIdx = eff.weekIdx;
 
             renderAll();
+            await refreshSupabaseSession();
             updateSyncBadge();
             await triggerAutoSync();
         }
@@ -2523,21 +2652,55 @@ Instructions:
             saveLocalCache(); markDirty('deletedGroceries', itemId); renderSettingsGroceries();
         }
 
-        // F. Sync & Backup
+        // F. Sync, Auth & Backup
         function renderSettingsSync() {
             const body = document.getElementById('settings-body');
             const queue = getSyncQueue();
             const isOnline = navigator.onLine;
+            const userEmail = supabaseSession && supabaseSession.user ? supabaseSession.user.email : '';
 
-            let statusHtml = queue.dirty
-                ? `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-clock mr-1"></i>Pending local changes</span>`
-                : !isOnline
-                    ? `<span class="text-xs font-bold text-slate-400"><i class="fa-solid fa-plane mr-1"></i>Offline</span>`
-                    : supabaseConnected
-                        ? `<span class="text-xs font-bold text-brand-400"><i class="fa-solid fa-circle-check mr-1"></i>Synced</span>`
-                        : `<span class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${supabaseError || 'Offline'}</span>`;
+            let statusHtml = authRequired
+                ? `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-lock mr-1"></i>Sign in required</span>`
+                : queue.dirty
+                    ? `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-clock mr-1"></i>Pending local changes</span>`
+                    : !isOnline
+                        ? `<span class="text-xs font-bold text-slate-400"><i class="fa-solid fa-plane mr-1"></i>Offline</span>`
+                        : supabaseConnected
+                            ? `<span class="text-xs font-bold text-brand-400"><i class="fa-solid fa-circle-check mr-1"></i>Synced</span>`
+                            : `<span class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${supabaseError || 'Offline'}</span>`;
+
+            const authCardHtml = supabaseSession
+                ? `
+                    <div class="bg-darkcard border border-brand-500/40 rounded-3xl p-4 space-y-3">
+                        <div class="flex justify-between items-center gap-2">
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-shield-halved text-brand-400 mr-1.5"></i>Signed In</h3>
+                                <p class="text-[11px] text-slate-400 truncate">${userEmail}</p>
+                            </div>
+                            <button onclick="signOutOwner()" class="px-3 py-1.5 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs shrink-0 active:scale-95">Sign Out</button>
+                        </div>
+                        <p class="text-[10px] text-slate-400">Session stays saved on this device and auto-refreshes when online.</p>
+                    </div>
+                `
+                : `
+                    <div class="bg-darkcard border border-amber-500/40 rounded-3xl p-4 space-y-3">
+                        <div>
+                            <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-lock text-amber-400 mr-1.5"></i>Owner Sign In (One-Time)</h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Sign in once on this device to unlock Supabase sync. Your offline queue stays safe until you do.</p>
+                        </div>
+                        <div class="space-y-2">
+                            <input type="email" id="auth-email-input" placeholder="Email" autocomplete="email" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                            <input type="password" id="auth-password-input" placeholder="Password" autocomplete="current-password" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                            <button onclick="signInOwner()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
+                                <i class="fa-solid fa-right-to-bracket"></i> Sign In & Sync
+                            </button>
+                            <p id="auth-status-msg" class="text-[11px] text-slate-400">${supabaseError || ''}</p>
+                        </div>
+                    </div>
+                `;
 
             body.innerHTML = `
+                ${authCardHtml}
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
                     <div class="flex justify-between items-center gap-2">
                         <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-cloud text-brand-400 mr-1.5"></i>Supabase Sync</h3>
@@ -2570,6 +2733,7 @@ Instructions:
             const url = document.getElementById('sb-url-input').value.trim();
             localStorage.setItem(SUPABASE_URL_STORAGE_KEY, url);
             supabaseClient = null;
+            await refreshSupabaseSession();
             await triggerAutoSync();
             renderSettingsSync();
         }
@@ -2577,7 +2741,11 @@ Instructions:
         async function forcePushAllToCloud() {
             markDirty();
             const ok = await triggerAutoSync();
-            alert(ok ? 'Pushed all local data to Supabase!' : 'Offline — changes stay queued and will sync automatically.');
+            if (authRequired) {
+                alert('Sign in first under Setup → Sync — your local edits are still queued.');
+            } else {
+                alert(ok ? 'Pushed all local data to Supabase!' : 'Offline — changes stay queued and will sync automatically.');
+            }
             renderSettingsSync();
         }
 

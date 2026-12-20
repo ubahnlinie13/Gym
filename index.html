@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" class="dark">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -90,14 +90,14 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="font-extrabold text-lg leading-tight tracking-tight text-white uppercase">Gym Tracker</h1>
-                        <span id="sync-status-dot" onclick="openSettingsModal('data')" title="Sync Status" class="w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer"></span>
-                        <span id="sync-status-pill" onclick="openSettingsModal('data')" class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-darkcard border border-darkborder text-slate-300 cursor-pointer">Sync...</span>
+                        <span id="sync-status-dot" onclick="openSettingsModal('sync')" title="Sync Status" class="w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer"></span>
+                        <span id="sync-status-pill" onclick="openSettingsModal('sync')" class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-darkcard border border-darkborder text-slate-300 cursor-pointer">Sync...</span>
                     </div>
-                    <p class="text-xs font-medium text-brand-accent" id="current-date-banner">Lädt...</p>
+                    <p class="text-xs font-medium text-brand-accent" id="current-date-banner">Loading...</p>
                 </div>
             </div>
             <div class="flex items-center space-x-2">
-                <button onclick="openSettingsModal()" title="Einstellungen & Splits" class="h-9 px-3 flex items-center gap-1.5 rounded-full bg-darkcard border border-darkborder text-slate-200 hover:border-brand-500 active:scale-95 transition-all text-xs font-semibold">
+                <button onclick="openSettingsModal()" title="Settings & Splits" class="h-9 px-3 flex items-center gap-1.5 rounded-full bg-darkcard border border-darkborder text-slate-200 hover:border-brand-500 active:scale-95 transition-all text-xs font-semibold">
                     <i class="fa-solid fa-sliders text-brand-400"></i>
                     <span>Setup</span>
                 </button>
@@ -108,24 +108,39 @@
     <!-- MAIN CONTENT -->
     <main class="max-w-md mx-auto px-4 pt-5 pb-6">
 
-        <!-- ================= 1. DASHBOARD TAB ================= -->
-        <section id="tab-heute" class="tab-content active space-y-6">
+        <!-- ================= 1. TODAY TAB ================= -->
+        <section id="tab-today" class="tab-content active space-y-6">
             <!-- Hero Widget -->
             <div class="bg-gradient-to-br from-darkcard to-[#111827] border border-darkborder rounded-3xl p-5 shadow-xl relative overflow-hidden">
                 <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-brand-500/10 rounded-full blur-2xl pointer-events-none"></div>
-                <div class="flex justify-between items-center mb-2">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-brand-accent bg-brand-500/10 px-2.5 py-1 rounded-full border border-brand-500/20" id="dash-day-badge">Tag</span>
-                    <span class="text-[10px] font-semibold text-slate-400 bg-darkbg/60 px-2.5 py-1 rounded-full border border-darkborder/60" id="dash-active-split-badge">Split</span>
+                <div class="flex justify-between items-center gap-2 mb-2.5 flex-wrap">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-brand-accent bg-brand-500/10 px-2.5 py-1 rounded-full border border-brand-500/20" id="dash-day-badge">Day</span>
+                        <span class="text-[10px] font-semibold text-slate-400 bg-darkbg/60 px-2.5 py-1 rounded-full border border-darkborder/60" id="dash-active-split-badge">Split</span>
+                    </div>
+
+                    <!-- Lock Day Button -->
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="openLockDayModal()" id="lock-day-btn"
+                                class="text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all active:scale-95 flex items-center gap-1.5 bg-darkbg/80 border-darkborder text-slate-200 hover:border-brand-500">
+                            <i class="fa-solid fa-lock-open text-[9px] text-brand-400" id="lock-day-icon"></i>
+                            <span id="lock-day-label">Lock Day</span>
+                        </button>
+                        <button onclick="clearDayLock()" id="unlock-day-btn" title="Unlock back to schedule"
+                                class="hidden w-6 h-6 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 flex items-center justify-center text-[10px] active:scale-95">
+                            <i class="fa-solid fa-rotate-left"></i>
+                        </button>
+                    </div>
                 </div>
-                <h2 class="text-2xl font-black text-white mb-1" id="dash-workout-title">Lädt...</h2>
+                <h2 class="text-2xl font-black text-white mb-1" id="dash-workout-title">Loading...</h2>
                 <p class="text-sm text-slate-400" id="dash-workout-desc">...</p>
             </div>
 
             <!-- Workout Summary -->
             <div id="dash-workout-widget" class="space-y-3">
                 <div class="flex items-center justify-between px-1">
-                    <h3 class="font-bold text-white"><i class="fa-solid fa-dumbbell text-brand-500 mr-2"></i>Heutiges Workout</h3>
-                    <button onclick="switchTab('workout')" class="text-xs font-semibold text-brand-accent">Zum Training</button>
+                    <h3 class="font-bold text-white"><i class="fa-solid fa-dumbbell text-brand-500 mr-2"></i>Today's Workout</h3>
+                    <button onclick="switchTab('workout')" class="text-xs font-semibold text-brand-accent">Open Workout</button>
                 </div>
                 <div id="dash-workout-container" class="space-y-2"></div>
             </div>
@@ -133,8 +148,8 @@
             <!-- Nutrition Summary -->
             <div id="dash-meals-widget" class="space-y-3 pt-2">
                 <div class="flex items-center justify-between px-1 border-t border-darkborder/50 pt-4">
-                    <h3 class="font-bold text-white"><i class="fa-solid fa-utensils text-amber-400 mr-2"></i>Ausstehende Mahlzeiten</h3>
-                    <button onclick="switchTab('ernaehrung')" class="text-xs font-semibold text-amber-400">Abhaken</button>
+                    <h3 class="font-bold text-white"><i class="fa-solid fa-utensils text-amber-400 mr-2"></i>Remaining Meals</h3>
+                    <button onclick="switchTab('nutrition')" class="text-xs font-semibold text-amber-400">Check Off</button>
                 </div>
                 <div id="dash-meals-container" class="space-y-2"></div>
             </div>
@@ -142,29 +157,29 @@
             <!-- Grocery Summary -->
             <div id="dash-grocery-widget" class="space-y-3 pt-2 hidden">
                 <div class="flex items-center justify-between px-1 border-t border-darkborder/50 pt-4">
-                    <h3 class="font-bold text-white"><i class="fa-solid fa-basket-shopping text-emerald-400 mr-2"></i>Heutiger Einkauf</h3>
-                    <button onclick="switchTab('einkauf')" class="text-xs font-semibold text-brand-accent">Zur Liste</button>
+                    <h3 class="font-bold text-white"><i class="fa-solid fa-basket-shopping text-emerald-400 mr-2"></i>Today's Groceries</h3>
+                    <button onclick="switchTab('groceries')" class="text-xs font-semibold text-brand-accent">Open List</button>
                 </div>
                 <div id="dash-grocery-container" class="space-y-2"></div>
             </div>
 
-            <!-- Demnächst Widget -->
+            <!-- Upcoming Widget -->
             <div id="dash-upcoming-widget" class="space-y-3 pt-4 border-t border-darkborder/50">
-                <h3 class="font-bold text-white text-sm uppercase tracking-wider text-slate-400"><i class="fa-solid fa-calendar-day text-brand-500 mr-2"></i>Demnächst</h3>
+                <h3 class="font-bold text-white text-sm uppercase tracking-wider text-slate-400"><i class="fa-solid fa-calendar-day text-brand-500 mr-2"></i>Up Next</h3>
                 <div id="dash-upcoming-container" class="grid grid-cols-2 gap-3"></div>
             </div>
         </section>
 
-        <!-- ================= 2. CHECK-IN HISTORIE (KALENDER) TAB ================= -->
-        <section id="tab-kalender" class="tab-content space-y-5">
+        <!-- ================= 2. HISTORY (CALENDAR) TAB ================= -->
+        <section id="tab-history" class="tab-content space-y-5">
             <div class="px-1 flex justify-between items-end">
                 <div>
-                    <h2 class="text-xl font-bold text-white">Check-in-Historie</h2>
-                    <p class="text-xs text-slate-400">Workouts & Ernährung im Monatsblick</p>
+                    <h2 class="text-xl font-bold text-white">Check-In History</h2>
+                    <p class="text-xs text-slate-400">Workouts & nutrition monthly view</p>
                 </div>
                 <div class="flex items-center gap-3 text-[10px] font-semibold text-slate-400 bg-darkcard px-2.5 py-1.5 rounded-xl border border-darkborder">
                     <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-brand-500 inline-block"></span> Gym</span>
-                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Essen</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Meals</span>
                 </div>
             </div>
 
@@ -175,11 +190,11 @@
                     <p class="text-lg font-black text-brand-400 mt-0.5" id="cal-stat-workouts">0</p>
                 </div>
                 <div class="bg-darkcard border border-darkborder rounded-2xl p-3 text-center">
-                    <p class="text-[10px] uppercase font-bold text-slate-400">Essen 100%</p>
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Meals 100%</p>
                     <p class="text-lg font-black text-amber-400 mt-0.5" id="cal-stat-meals">0</p>
                 </div>
                 <div class="bg-darkcard border border-darkborder rounded-2xl p-3 text-center">
-                    <p class="text-[10px] uppercase font-bold text-slate-400">Perfekte Tage</p>
+                    <p class="text-[10px] uppercase font-bold text-slate-400">Perfect Days</p>
                     <p class="text-lg font-black text-white mt-0.5" id="cal-stat-perfect">0</p>
                 </div>
             </div>
@@ -190,14 +205,14 @@
                     <button onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-full bg-darkbg border border-darkborder flex items-center justify-center text-slate-300 active:scale-90 transition-transform">
                         <i class="fa-solid fa-chevron-left text-xs"></i>
                     </button>
-                    <h3 class="font-extrabold text-sm tracking-wider uppercase text-white" id="cal-month-label">DEC. 2026</h3>
+                    <h3 class="font-extrabold text-sm tracking-wider uppercase text-white" id="cal-month-label">DEC 2026</h3>
                     <button onclick="changeCalendarMonth(1)" class="w-9 h-9 rounded-full bg-darkbg border border-darkborder flex items-center justify-center text-slate-300 active:scale-90 transition-transform">
                         <i class="fa-solid fa-chevron-right text-xs"></i>
                     </button>
                 </div>
 
                 <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-500 pt-1">
-                    <div>MO.</div><div>DI.</div><div>MI.</div><div>DO.</div><div>FR.</div><div>SA.</div><div>SO.</div>
+                    <div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div><div>SUN</div>
                 </div>
 
                 <div id="cal-days-grid" class="grid grid-cols-7 gap-y-2 text-center"></div>
@@ -207,8 +222,8 @@
             <div id="cal-day-detail" class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg space-y-3">
                 <div class="flex justify-between items-center border-b border-darkborder/60 pb-2.5">
                     <div>
-                        <h4 class="font-bold text-white text-sm" id="cal-detail-date">Tagesdetails</h4>
-                        <p class="text-[11px] text-slate-400" id="cal-detail-split-info">Tippe auf einen Tag im Kalender</p>
+                        <h4 class="font-bold text-white text-sm" id="cal-detail-date">Day Details</h4>
+                        <p class="text-[11px] text-slate-400" id="cal-detail-split-info">Tap a day on the calendar</p>
                     </div>
                     <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-darkbg border border-darkborder text-brand-400" id="cal-detail-cals">0 kcal</span>
                 </div>
@@ -220,8 +235,8 @@
         <section id="tab-workout" class="tab-content space-y-5">
             <div class="px-1 flex justify-between items-end">
                 <div>
-                    <h2 class="text-xl font-bold text-white" id="workout-split-name">Trainingsplan</h2>
-                    <p class="text-xs text-slate-400" id="workout-day-subtitle">Hypertrophie</p>
+                    <h2 class="text-xl font-bold text-white" id="workout-split-name">Workout Plan</h2>
+                    <p class="text-xs text-slate-400" id="workout-day-subtitle">Hypertrophy</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <button onclick="openSettingsModal('splits')" class="text-xs font-semibold text-slate-300 bg-darkcard border border-darkborder px-2.5 py-1 rounded-lg active:scale-95">
@@ -231,61 +246,67 @@
                 </div>
             </div>
 
+            <!-- Week Selector (shown automatically for bi-weekly splits) -->
+            <div id="workout-week-toggle" class="hidden grid-cols-2 gap-2 bg-darkcard/70 p-1 rounded-2xl border border-darkborder">
+                <button onclick="setWorkoutWeekView(0)" id="w-week-btn-0" class="py-1.5 rounded-xl text-xs font-bold bg-brand-600 text-white transition-colors">Week 1 (A)</button>
+                <button onclick="setWorkoutWeekView(1)" id="w-week-btn-1" class="py-1.5 rounded-xl text-xs font-bold text-slate-400 transition-colors">Week 2 (B)</button>
+            </div>
+
             <!-- Day Selector (Mon - Sun) -->
             <div class="grid grid-cols-7 gap-1.5">
-                <button onclick="renderWorkoutTab(0)" data-day-idx="0" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Mo</button>
-                <button onclick="renderWorkoutTab(1)" data-day-idx="1" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Di</button>
-                <button onclick="renderWorkoutTab(2)" data-day-idx="2" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Mi</button>
-                <button onclick="renderWorkoutTab(3)" data-day-idx="3" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Do</button>
-                <button onclick="renderWorkoutTab(4)" data-day-idx="4" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Fr</button>
-                <button onclick="renderWorkoutTab(5)" data-day-idx="5" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Sa</button>
-                <button onclick="renderWorkoutTab(6)" data-day-idx="6" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">So</button>
+                <button onclick="renderWorkoutTab(0)" data-day-idx="0" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Mon</button>
+                <button onclick="renderWorkoutTab(1)" data-day-idx="1" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Tue</button>
+                <button onclick="renderWorkoutTab(2)" data-day-idx="2" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Wed</button>
+                <button onclick="renderWorkoutTab(3)" data-day-idx="3" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Thu</button>
+                <button onclick="renderWorkoutTab(4)" data-day-idx="4" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Fri</button>
+                <button onclick="renderWorkoutTab(5)" data-day-idx="5" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Sat</button>
+                <button onclick="renderWorkoutTab(6)" data-day-idx="6" class="w-day-btn py-2 rounded-xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Sun</button>
             </div>
 
             <!-- Workout List -->
             <div class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg space-y-4">
                 <div id="workout-tab-container" class="space-y-3.5"></div>
             </div>
-            <p class="text-[10px] text-center text-slate-500 px-4">Funktioniert 100% offline im Gym & synct automatisch bei WLAN.</p>
+            <p class="text-[10px] text-center text-slate-500 px-4">Works 100% offline in the gym & syncs automatically when online.</p>
         </section>
 
-        <!-- ================= 4. EINKAUF TAB ================= -->
-        <section id="tab-einkauf" class="tab-content space-y-5">
+        <!-- ================= 4. GROCERIES TAB ================= -->
+        <section id="tab-groceries" class="tab-content space-y-5">
             <div class="px-1 flex justify-between items-end">
                 <div>
-                    <h2 class="text-xl font-bold text-white">Einkaufslisten</h2>
-                    <p class="text-xs text-slate-400">Budget: ~170€ / Monat (~40€ / Woche)</p>
+                    <h2 class="text-xl font-bold text-white">Grocery Lists</h2>
+                    <p class="text-xs text-slate-400">Budget: ~€170 / month (~€40 / week)</p>
                 </div>
                 <button onclick="openSettingsModal('groceries')" class="text-xs font-semibold text-slate-300 bg-darkcard border border-darkborder px-2.5 py-1 rounded-lg active:scale-95">
-                    <i class="fa-solid fa-pen text-[10px] mr-1 text-brand-400"></i>Bearbeiten
+                    <i class="fa-solid fa-pen text-[10px] mr-1 text-brand-400"></i>Edit
                 </button>
             </div>
 
             <div class="grid grid-cols-3 gap-2">
-                <button onclick="renderGroceryTab('montag')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Montag</button>
-                <button onclick="renderGroceryTab('freitag')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Freitag</button>
-                <button onclick="renderGroceryTab('vorrat')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-box-open"></i> Monat</button>
+                <button onclick="renderGroceryTab('monday')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Monday</button>
+                <button onclick="renderGroceryTab('friday')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors">Friday</button>
+                <button onclick="renderGroceryTab('pantry')" class="g-day-btn py-2.5 rounded-2xl border border-darkborder bg-darkcard font-semibold text-xs text-slate-400 transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-box-open"></i> Monthly</button>
             </div>
 
             <div class="bg-darkcard border border-darkborder rounded-3xl p-4 shadow-lg">
                 <div class="flex justify-between items-center mb-4 pb-3 border-b border-darkborder">
-                    <h3 class="font-bold text-white" id="grocery-list-title">Montags-Einkauf</h3>
+                    <h3 class="font-bold text-white" id="grocery-list-title">Monday Prep</h3>
                 </div>
                 <div id="grocery-list-container" class="space-y-2"></div>
             </div>
         </section>
 
-        <!-- ================= 5. ERNÄHRUNG TAB ================= -->
-        <section id="tab-ernaehrung" class="tab-content space-y-5">
+        <!-- ================= 5. NUTRITION TAB ================= -->
+        <section id="tab-nutrition" class="tab-content space-y-5">
             <div class="px-1 flex justify-between items-end">
                 <div>
                     <h2 class="text-xl font-bold text-white">Meal Plan</h2>
                     <button onclick="openSettingsModal('meals')" class="text-[11px] font-semibold text-brand-400 mt-0.5 flex items-center gap-1">
-                        <i class="fa-solid fa-pen text-[9px]"></i> Mahlzeiten anpassen
+                        <i class="fa-solid fa-pen text-[9px]"></i> Customize meals
                     </button>
                 </div>
                 <div class="text-right">
-                    <p class="text-lg font-black text-brand-500" id="nutrition-total-cals">2.820 <span class="text-xs font-medium text-slate-400">kcal</span></p>
+                    <p class="text-lg font-black text-brand-500" id="nutrition-total-cals">2,820 <span class="text-xs font-medium text-slate-400">kcal</span></p>
                     <p class="text-xs font-bold text-brand-accent" id="nutrition-total-protein">185g <span class="text-[10px] font-normal text-slate-400">Protein</span></p>
                 </div>
             </div>
@@ -293,8 +314,8 @@
             <!-- Live Progress Bar -->
             <div class="bg-darkcard border border-darkborder rounded-2xl p-3.5 space-y-2">
                 <div class="flex justify-between items-center text-xs font-semibold">
-                    <span class="text-slate-300"><i class="fa-solid fa-chart-simple text-brand-500 mr-1.5"></i>Tages-Fortschritt</span>
-                    <span class="text-brand-accent" id="nutrition-progress-text">0 / 2.820 kcal</span>
+                    <span class="text-slate-300"><i class="fa-solid fa-chart-simple text-brand-500 mr-1.5"></i>Daily Progress</span>
+                    <span class="text-brand-accent" id="nutrition-progress-text">0 / 2,820 kcal</span>
                 </div>
                 <div class="w-full h-2.5 bg-darkbg rounded-full overflow-hidden border border-darkborder/50">
                     <div id="nutrition-progress-bar" class="h-full bg-gradient-to-r from-brand-600 to-brand-accent transition-all duration-300" style="width: 0%"></div>
@@ -311,11 +332,28 @@
 
     </main>
 
+    <!-- LOCK DAY PICKER MODAL -->
+    <div id="lock-day-modal" class="fixed inset-0 z-50 hidden bg-darkbg/90 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity opacity-0 duration-200">
+        <div class="bg-darkcard border border-darkborder rounded-3xl p-5 shadow-2xl w-full max-w-sm transform scale-95 transition-transform duration-200 space-y-4" id="lock-day-modal-content">
+            <div class="flex justify-between items-center pb-3 border-b border-darkborder/60">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-brand-400">Override Today</p>
+                    <h3 class="font-extrabold text-base text-white">Lock Another Day</h3>
+                </div>
+                <button onclick="closeLockDayModal()" class="w-8 h-8 rounded-full bg-darkbg border border-darkborder text-slate-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400">Pick a schedule slot to lock onto today's workout view until you unlock it.</p>
+            <div id="lock-day-options" class="space-y-1.5 max-h-[52vh] overflow-y-auto"></div>
+        </div>
+    </div>
+
     <!-- RECIPE MODAL -->
     <div id="recipe-modal" class="fixed inset-0 z-50 hidden bg-darkbg/90 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity opacity-0 duration-200">
         <div class="bg-darkcard border border-darkborder rounded-3xl p-5 shadow-2xl w-full max-w-sm transform scale-95 transition-transform duration-200" id="recipe-modal-content">
             <div class="flex justify-between items-center mb-4 pb-3 border-b border-darkborder/50">
-                <h3 class="font-bold text-lg text-white flex items-center"><i class="fa-solid fa-utensils text-brand-500 mr-2"></i> <span id="recipe-modal-title">Rezept</span></h3>
+                <h3 class="font-bold text-lg text-white flex items-center"><i class="fa-solid fa-utensils text-brand-500 mr-2"></i> <span id="recipe-modal-title">Recipe</span></h3>
                 <button onclick="closeRecipeModal()" class="w-8 h-8 rounded-full bg-darkbg border border-darkborder text-slate-400 hover:text-white flex items-center justify-center active:scale-90 transition-all">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -329,8 +367,8 @@
         <div class="bg-darkcard border border-darkborder rounded-3xl p-5 shadow-2xl w-full max-w-sm transform scale-95 transition-transform duration-200" id="history-modal-content">
             <div class="flex justify-between items-center mb-3 pb-3 border-b border-darkborder/50">
                 <div class="min-w-0 pr-2">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-brand-400">Progress Historie</p>
-                    <h3 class="font-extrabold text-base text-white truncate" id="history-modal-title">Übung</h3>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-brand-400">Progress History</p>
+                    <h3 class="font-extrabold text-base text-white truncate" id="history-modal-title">Exercise</h3>
                 </div>
                 <button onclick="closeHistoryModal()" class="w-8 h-8 rounded-full bg-darkbg border border-darkborder text-slate-400 hover:text-white flex items-center justify-center active:scale-90 transition-all shrink-0">
                     <i class="fa-solid fa-xmark"></i>
@@ -355,7 +393,7 @@
                 </div>
             </div>
             <button onclick="closeSettingsModal()" class="px-3 py-1.5 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95 transition-transform">
-                Fertig
+                Done
             </button>
         </div>
 
@@ -363,11 +401,11 @@
         <div class="bg-darkcard/50 border-b border-darkborder px-3 py-2 shrink-0">
             <div class="max-w-md mx-auto grid grid-cols-6 gap-1">
                 <button onclick="switchSettingsTab('splits')" id="stab-splits" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-brand-600 text-white transition-colors">Splits</button>
-                <button onclick="switchSettingsTab('templates')" id="stab-templates" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Tage</button>
-                <button onclick="switchSettingsTab('exercises')" id="stab-exercises" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Übungen</button>
-                <button onclick="switchSettingsTab('meals')" id="stab-meals" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Essen</button>
-                <button onclick="switchSettingsTab('groceries')" id="stab-groceries" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Einkauf</button>
-                <button onclick="switchSettingsTab('data')" id="stab-data" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Sync</button>
+                <button onclick="switchSettingsTab('templates')" id="stab-templates" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Days</button>
+                <button onclick="switchSettingsTab('exercises')" id="stab-exercises" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Exercises</button>
+                <button onclick="switchSettingsTab('meals')" id="stab-meals" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Meals</button>
+                <button onclick="switchSettingsTab('groceries')" id="stab-groceries" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Lists</button>
+                <button onclick="switchSettingsTab('sync')" id="stab-sync" class="stab-btn py-2 rounded-xl text-[10px] font-bold bg-darkcard text-slate-400 transition-colors">Sync</button>
             </div>
         </div>
 
@@ -380,65 +418,64 @@
     <!-- BOTTOM NAVIGATION -->
     <nav class="fixed bottom-0 left-0 right-0 z-40 bg-darkbg/95 backdrop-blur-xl border-t border-darkborder pb-safe pt-2">
         <div class="max-w-md mx-auto grid grid-cols-5 px-1 pb-2">
-            <button onclick="switchTab('heute')" id="nav-heute" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-brand-500 font-semibold transition-all">
+            <button onclick="switchTab('today')" id="nav-today" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-brand-500 font-semibold transition-all">
                 <i class="fa-solid fa-bolt text-lg mb-1"></i>
-                <span class="text-[9px]">Heute</span>
+                <span class="text-[9px]">Today</span>
             </button>
-            <button onclick="switchTab('kalender')" id="nav-kalender" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
+            <button onclick="switchTab('history')" id="nav-history" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
                 <i class="fa-solid fa-calendar-check text-lg mb-1"></i>
-                <span class="text-[9px]">Historie</span>
+                <span class="text-[9px]">History</span>
             </button>
             <button onclick="switchTab('workout')" id="nav-workout" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
                 <i class="fa-solid fa-dumbbell text-lg mb-1"></i>
                 <span class="text-[9px]">Workout</span>
             </button>
-            <button onclick="switchTab('einkauf')" id="nav-einkauf" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
+            <button onclick="switchTab('groceries')" id="nav-groceries" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
                 <i class="fa-solid fa-basket-shopping text-lg mb-1"></i>
-                <span class="text-[9px]">Einkauf</span>
+                <span class="text-[9px]">Groceries</span>
             </button>
-            <button onclick="switchTab('ernaehrung')" id="nav-ernaehrung" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
+            <button onclick="switchTab('nutrition')" id="nav-nutrition" class="nav-btn flex flex-col items-center p-1.5 rounded-xl text-slate-500 hover:text-slate-300 transition-all">
                 <i class="fa-solid fa-utensils text-lg mb-1"></i>
-                <span class="text-[9px]">Ernährung</span>
+                <span class="text-[9px]">Nutrition</span>
             </button>
         </div>
     </nav>
 
     <!-- JAVASCRIPT LOGIC (OFFLINE-FIRST + AUTO-SYNC QUEUE + SUPABASE) -->
     <script>
-        // =========================================================================
-        // SERVICE WORKER REGISTRATION (Ermöglicht komplettes Laden ohne Internet)
-        // =========================================================================
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js').catch((err) => {
-                    console.warn('SW registration skipped:', err);
+                    console.warn('Service worker registration skipped:', err);
                 });
             });
         }
 
         // =========================================================================
-        // SUPABASE KONFIGURATION
+        // SUPABASE CONFIG
         // =========================================================================
         const DEFAULT_SUPABASE_URL = 'https://ehplbfzzupkptmhuuuyq.supabase.co';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fUE6L92ScgmIK2gHGRsSWw_9sA64XXf';
-        const SB_URL_STORAGE_KEY = 'gym_tracker_supabase_url';
+        const SUPABASE_URL_STORAGE_KEY = 'gym_tracker_supabase_url';
 
-        const STORAGE_KEY = 'gym_tracker_v6_offline_cache';
-        const QUEUE_KEY = 'gym_tracker_v6_sync_queue';
-        const DAY_NAMES_MON_FIRST = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-        const MONTH_NAMES_SHORT = ['JAN.', 'FEB.', 'MÄR.', 'APR.', 'MAI', 'JUN.', 'JUL.', 'AUG.', 'SEP.', 'OKT.', 'NOV.', 'DEZ.'];
+        const CACHE_STORAGE_KEY = 'gym_tracker_v7_cache';
+        const SYNC_QUEUE_KEY = 'gym_tracker_v7_sync_queue';
+
+        const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        const MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
         let supabaseClient = null;
         let supabaseConnected = false;
-        let isSyncingNow = false;
-        let supabaseLastError = '';
+        let isSyncing = false;
+        let supabaseError = '';
 
         // =========================================================================
-        // OFFLINE SYNC QUEUE (Speichert alle Änderungen lokal & pusht bei Netz)
+        // OFFLINE SYNC QUEUE
         // =========================================================================
         function getSyncQueue() {
             try {
-                const raw = localStorage.getItem(QUEUE_KEY);
+                const raw = localStorage.getItem(SYNC_QUEUE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     return {
@@ -463,29 +500,28 @@
             };
         }
 
-        function saveSyncQueue(q) {
-            localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+        function saveSyncQueue(queue) {
+            localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
             updateSyncBadge();
         }
 
-        function markLocalDirty(deletionType = null, deletedId = null) {
-            const q = getSyncQueue();
-            q.dirty = true;
-            q.lastModified = new Date().toISOString();
-            if (deletionType && deletedId && Array.isArray(q[deletionType])) {
-                if (!q[deletionType].includes(deletedId)) {
-                    q[deletionType].push(deletedId);
+        function markDirty(deletionKey = null, deletedId = null) {
+            const queue = getSyncQueue();
+            queue.dirty = true;
+            queue.lastModified = new Date().toISOString();
+            if (deletionKey && deletedId && Array.isArray(queue[deletionKey])) {
+                if (!queue[deletionKey].includes(deletedId)) {
+                    queue[deletionKey].push(deletedId);
                 }
             }
-            saveSyncQueue(q);
-            // Try immediate background flush if online
+            saveSyncQueue(queue);
             if (navigator.onLine) {
                 triggerAutoSync();
             }
         }
 
         function getSupabaseUrl() {
-            const saved = localStorage.getItem(SB_URL_STORAGE_KEY);
+            const saved = localStorage.getItem(SUPABASE_URL_STORAGE_KEY);
             return (saved && saved.trim()) ? saved.trim() : DEFAULT_SUPABASE_URL;
         }
 
@@ -502,8 +538,8 @@
                     supabaseClient = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
                 }
                 return true;
-            } catch (e) {
-                supabaseLastError = e.message;
+            } catch (err) {
+                supabaseError = err.message;
                 supabaseClient = null;
                 supabaseConnected = false;
                 updateSyncBadge();
@@ -514,54 +550,50 @@
         function updateSyncBadge() {
             const dot = document.getElementById('sync-status-dot');
             const pill = document.getElementById('sync-status-pill');
-            const sub = document.getElementById('settings-sync-subtitle');
+            const subtitle = document.getElementById('settings-sync-subtitle');
             if (!dot) return;
 
-            const q = getSyncQueue();
+            const queue = getSyncQueue();
             const isOnline = navigator.onLine;
 
-            if (isSyncingNow) {
+            if (isSyncing) {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse cursor-pointer';
                 if (pill) {
-                    pill.innerText = 'Syncing...';
+                    pill.innerText = 'Syncing';
                     pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-400 cursor-pointer';
                 }
-                if (sub) sub.innerText = 'Synchronisiere mit Cloud...';
+                if (subtitle) subtitle.innerText = 'Syncing with Supabase...';
                 return;
             }
 
-            if (q.dirty) {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer shadow-sm shadow-amber-400/50';
-                dot.title = isOnline ? 'Warte auf Sync...' : 'Offline gespeichert - synct automatisch bei WLAN';
+            if (queue.dirty) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer';
                 if (pill) {
-                    pill.innerText = isOnline ? 'Pending' : 'Offline · Lokal';
+                    pill.innerText = isOnline ? 'Pending' : 'Offline · Local';
                     pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 cursor-pointer';
                 }
-                if (sub) sub.innerText = isOnline ? 'Ungesyncte Änderungen bereit' : 'Offline · Änderungen lokal gesichert';
+                if (subtitle) subtitle.innerText = isOnline ? 'Pending changes ready to sync' : 'Offline · Saved locally';
             } else if (!isOnline) {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 cursor-pointer';
-                dot.title = 'Offline-Modus (Alles synchron)';
                 if (pill) {
                     pill.innerText = 'Offline';
                     pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-darkcard border border-darkborder text-slate-400 cursor-pointer';
                 }
-                if (sub) sub.innerText = 'Offline-Modus · Daten lokal bereit';
+                if (subtitle) subtitle.innerText = 'Offline mode · Local cache ready';
             } else if (supabaseConnected) {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-brand-500 cursor-pointer shadow-sm shadow-brand-500/50';
-                dot.title = 'Alle Daten in der Cloud gesichert';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-brand-500 cursor-pointer';
                 if (pill) {
                     pill.innerText = 'Synced';
                     pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-brand-500/15 border border-brand-500/30 text-brand-400 cursor-pointer';
                 }
-                if (sub) sub.innerText = 'Supabase Cloud: Alles synchron';
+                if (subtitle) subtitle.innerText = 'Supabase Cloud: Up to date';
             } else {
                 dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 cursor-pointer';
-                dot.title = 'Verbindungsproblem - Lokal gespeichert';
                 if (pill) {
-                    pill.innerText = 'Lokal';
+                    pill.innerText = 'Local';
                     pill.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-red-400 cursor-pointer';
                 }
-                if (sub) sub.innerText = 'Cloud nicht erreichbar (Lokal aktiv)';
+                if (subtitle) subtitle.innerText = 'Cloud unreachable (Local active)';
             }
         }
 
@@ -577,174 +609,200 @@
             return `${y}-${m}-${d}`;
         }
 
+        function getMondayOfWeek(dateObj) {
+            const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+            const offset = getMonFirstDayIndex(d);
+            d.setDate(d.getDate() - offset);
+            return d;
+        }
+
+        function getBiWeeklyWeekIndex(dateObj, anchorMondayISO) {
+            const currentMon = getMondayOfWeek(dateObj);
+            const parts = (anchorMondayISO || '2026-12-14').split('-');
+            const anchorMon = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            const diffDays = Math.round((currentMon - anchorMon) / 86400000);
+            const diffWeeks = Math.floor(diffDays / 7);
+            return ((diffWeeks % 2) + 2) % 2; // 0 = Week 1 (A), 1 = Week 2 (B)
+        }
+
         function generateId(prefix) {
             return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
         }
 
-        // --- DEFAULT SEED DATA ---
+        // =========================================================================
+        // DEFAULT DATA
+        // =========================================================================
         function getDefaultDatabase() {
             return {
-                activeSplitId: 'split_ppl_upper_arms',
+                activeSplitId: 'split_biweekly_default',
+                anchorMondayISO: '2026-12-14',
+                lockedDaySlot: null, // e.g. { dayIdx: 5, weekIdx: 1 } or null
                 exercises: [
-                    { id: 'ex_incline_press', name: 'Incline Bench Press (Maschine)', weight: 50, sets: 3, reps: 10 },
+                    { id: 'ex_incline_press', name: 'Incline Bench Press (Machine)', weight: 50, sets: 3, reps: 10 },
                     { id: 'ex_pec_deck', name: 'Pec Deck Butterfly', weight: 60, sets: 3, reps: 12 },
-                    { id: 'ex_chest_press', name: 'Chest Press (Maschine)', weight: 55, sets: 3, reps: 10 },
-                    { id: 'ex_shoulder_press', name: 'Overhead Shoulder Press (Maschine)', weight: 40, sets: 3, reps: 10 },
-                    { id: 'ex_lat_raise_mach', name: 'Lateral Raise Maschine', weight: 20, sets: 4, reps: 15 },
-                    { id: 'ex_lat_pulldown_wide', name: 'Latzug (breiter Griff)', weight: 95, sets: 3, reps: 10 },
-                    { id: 'ex_lat_pulldown_mag', name: 'Latzug (MAG-Griff neutral)', weight: 90, sets: 3, reps: 10 },
-                    { id: 'ex_high_row_mach', name: 'High Row Maschine (unilateral)', weight: 75, sets: 3, reps: 10 },
-                    { id: 'ex_chest_supp_row', name: 'Brustgestütztes Rudern (Maschine)', weight: 80, sets: 3, reps: 10 },
+                    { id: 'ex_chest_press', name: 'Chest Press (Machine)', weight: 55, sets: 3, reps: 10 },
+                    { id: 'ex_shoulder_press', name: 'Overhead Shoulder Press (Machine)', weight: 40, sets: 3, reps: 10 },
+                    { id: 'ex_lat_raise_mach', name: 'Lateral Raise Machine', weight: 20, sets: 4, reps: 15 },
+                    { id: 'ex_lat_pulldown_wide', name: 'Lat Pulldown (Wide Grip)', weight: 95, sets: 3, reps: 10 },
+                    { id: 'ex_lat_pulldown_mag', name: 'Lat Pulldown (Neutral MAG Grip)', weight: 90, sets: 3, reps: 10 },
+                    { id: 'ex_high_row_mach', name: 'High Row Machine (Unilateral)', weight: 75, sets: 3, reps: 10 },
+                    { id: 'ex_chest_supp_row', name: 'Chest-Supported Row (Machine)', weight: 80, sets: 3, reps: 10 },
                     { id: 'ex_rev_butterfly', name: 'Reverse Butterfly', weight: 45, sets: 3, reps: 15 },
-                    { id: 'ex_preacher_curl', name: 'Preacher Curls (Maschine / EZ-Bar)', weight: 45, sets: 3, reps: 10 },
-                    { id: 'ex_cable_hammer_curl', name: 'Kabel-Hammercurls', weight: 25, sets: 3, reps: 12 },
+                    { id: 'ex_preacher_curl', name: 'Preacher Curls (Machine / EZ-Bar)', weight: 45, sets: 3, reps: 10 },
+                    { id: 'ex_cable_hammer_curl', name: 'Cable Hammer Curls', weight: 25, sets: 3, reps: 12 },
                     { id: 'ex_incline_db_curl', name: 'Incline Dumbbell Curls', weight: 14, sets: 3, reps: 12 },
-                    { id: 'ex_oh_triceps_ext', name: 'Overhead Trizeps-Extensions (Kabel)', weight: 45, sets: 3, reps: 12 },
-                    { id: 'ex_triceps_pushdown', name: 'Kabel-Trizepsdrücken (Pushdowns)', weight: 40, sets: 3, reps: 12 },
-                    { id: 'ex_dip_machine', name: 'Dip-Maschine / JM Press', weight: 65, sets: 3, reps: 10 },
-                    { id: 'ex_leg_press', name: 'Beinpresse', weight: 181, sets: 3, reps: 10 },
-                    { id: 'ex_leg_curl', name: 'Beinbeuger (sitzend)', weight: 85, sets: 3, reps: 12 },
-                    { id: 'ex_leg_ext', name: 'Beinstrecker', weight: 75, sets: 3, reps: 12 },
+                    { id: 'ex_oh_triceps_ext', name: 'Overhead Triceps Extensions (Cable)', weight: 45, sets: 3, reps: 12 },
+                    { id: 'ex_triceps_pushdown', name: 'Cable Triceps Pushdowns', weight: 40, sets: 3, reps: 12 },
+                    { id: 'ex_dip_machine', name: 'Dip Machine / JM Press', weight: 65, sets: 3, reps: 10 },
+                    { id: 'ex_leg_press', name: 'Leg Press', weight: 181, sets: 3, reps: 10 },
+                    { id: 'ex_leg_curl', name: 'Seated Leg Curl', weight: 85, sets: 3, reps: 12 },
+                    { id: 'ex_leg_ext', name: 'Leg Extension', weight: 75, sets: 3, reps: 12 },
                     { id: 'ex_hyperext', name: 'Hyperextensions', weight: 10, sets: 3, reps: 12 },
-                    { id: 'ex_calf_raise', name: 'Wadenheben', weight: 181, sets: 3, reps: 15 }
+                    { id: 'ex_calf_raise', name: 'Calf Raises', weight: 181, sets: 3, reps: 15 },
+                    { id: 'ex_cable_crunch', name: 'Cable Crunches', weight: 35, sets: 4, reps: 15 },
+                    { id: 'ex_hanging_leg_raise', name: 'Hanging Leg Raises', weight: 0, sets: 3, reps: 12 }
                 ],
                 exerciseHistory: [],
                 workoutTemplates: [
                     {
-                        id: 'tpl_pplua_push',
+                        id: 'tpl_push',
                         name: 'Push (Arm Focus)',
-                        description: 'Brust, vordere/seitliche Schulter & 2x Trizeps',
+                        description: 'Chest, front/side delts & 2x triceps',
                         exerciseIds: ['ex_incline_press', 'ex_pec_deck', 'ex_shoulder_press', 'ex_lat_raise_mach', 'ex_oh_triceps_ext', 'ex_triceps_pushdown']
                     },
                     {
-                        id: 'tpl_pplua_pull',
+                        id: 'tpl_pull',
                         name: 'Pull (Arm Focus)',
-                        description: 'Rückenbreite, hintere Schulter & 2x Bizeps',
+                        description: 'Back width, rear delts & 2x biceps',
                         exerciseIds: ['ex_lat_pulldown_wide', 'ex_high_row_mach', 'ex_chest_supp_row', 'ex_rev_butterfly', 'ex_preacher_curl', 'ex_cable_hammer_curl']
                     },
                     {
-                        id: 'tpl_pplua_legs',
+                        id: 'tpl_legs',
                         name: 'Legs',
-                        description: 'Beinpresse, Beuger, Strecker, unterer Rücken & Waden',
+                        description: 'Leg press, hamstrings, quads, lower back & calves',
                         exerciseIds: ['ex_leg_press', 'ex_leg_curl', 'ex_leg_ext', 'ex_hyperext', 'ex_calf_raise']
                     },
                     {
-                        id: 'tpl_pplua_upper',
-                        name: 'Upper (V-Taper & Arme)',
-                        description: 'MAG-Griff Latzug, Chest Press, Maschine Rudern, Seitheben & Arme',
+                        id: 'tpl_upper',
+                        name: 'Upper (V-Taper & Arms)',
+                        description: 'MAG pulldown, chest press, machine row, laterals & arms',
                         exerciseIds: ['ex_lat_pulldown_mag', 'ex_chest_press', 'ex_chest_supp_row', 'ex_lat_raise_mach', 'ex_incline_db_curl', 'ex_triceps_pushdown']
                     },
                     {
-                        id: 'tpl_pplua_arms',
+                        id: 'tpl_arms',
                         name: 'Arms & Shoulders',
-                        description: 'Maximaler Pump für seitliche/hintere Schulter, Bizeps & Trizeps',
+                        description: 'Side/rear delts, biceps & triceps pump',
                         exerciseIds: ['ex_lat_raise_mach', 'ex_preacher_curl', 'ex_oh_triceps_ext', 'ex_cable_hammer_curl', 'ex_dip_machine', 'ex_rev_butterfly']
+                    },
+                    {
+                        id: 'tpl_abs_arms',
+                        name: 'Abs & Arms',
+                        description: 'Weighted core + arm & delt finishers',
+                        exerciseIds: ['ex_cable_crunch', 'ex_hanging_leg_raise', 'ex_lat_raise_mach', 'ex_preacher_curl', 'ex_triceps_pushdown']
                     }
                 ],
                 splits: [
                     {
-                        id: 'split_ppl_upper_arms',
-                        name: 'PPL + Upper + Arms/Shoulders',
+                        id: 'split_biweekly_default',
+                        name: 'Bi-Weekly Split (Week A / Week B)',
+                        cadence: 'biweekly', // 'weekly' | 'biweekly'
                         schedule: [
-                            'tpl_pplua_push',
-                            'tpl_pplua_pull',
-                            'tpl_pplua_legs',
-                            null,
-                            'tpl_pplua_upper',
-                            'tpl_pplua_arms',
-                            null
+                            // Week 1 (Mon - Sun)
+                            'tpl_push', 'tpl_pull', 'tpl_legs', null, 'tpl_upper', 'tpl_abs_arms', null,
+                            // Week 2 (Mon - Sun)
+                            'tpl_push', 'tpl_pull', 'tpl_upper', null, 'tpl_arms', 'tpl_legs', null
                         ]
                     }
                 ],
                 meals: [
                     {
                         id: 'meal_1',
-                        title: 'Anabol-Shake (Ohne Banane)',
-                        desc: '85g Haferflocken + 30g Whey + 450ml Milch + 35g Erdnussmus + 50g Beeren',
+                        title: 'Anabolic Shake (No Banana)',
+                        desc: '85g oats + 30g whey + 450ml milk + 35g peanut butter + 50g berries',
                         kcal: 880,
                         protein: 58,
-                        recipe: `Zutaten:
-• 85g Haferflocken (zart)
-• 30g Whey Protein
-• 450ml Milch (1,5%)
-• 35g Erdnussmus (100%)
-• 50g TK-Beerenmischung
-• 5g Kreatin-Monohydrat
+                        recipe: `Ingredients:
+- 85g rolled oats
+- 30g whey protein
+- 450ml milk (1.5%)
+- 35g 100% peanut butter
+- 50g frozen berries
+- 5g creatine monohydrate
 
-Zubereitung:
-1. Trockene Haferflocken zuerst 20 Sek. alleine zu feinem Mehl mixen.
-2. Milch, Whey, Erdnussmus, Beeren & Kreatin dazugeben.
-3. 45 Sek. cremig pürieren.`
+Instructions:
+1. Blend dry oats into fine flour for 20s.
+2. Add milk, whey, peanut butter, berries & creatine.
+3. Blend smooth for 45s.`
                     },
                     {
                         id: 'meal_2',
-                        title: 'Frühstück / Toast',
-                        desc: '3 Scheiben Vollkornbrot mit Butter / Erdnussmus',
+                        title: 'Breakfast Toast',
+                        desc: '3 slices whole-grain bread with butter or peanut butter',
                         kcal: 350,
                         protein: 10,
-                        recipe: `Zutaten:
-• 3 Scheiben Vollkornbrot (~150g)
-• 15g Butter oder Frischkäse / Erdnussmus`
+                        recipe: `Ingredients:
+- 3 slices whole-grain bread (~150g)
+- 15g butter or cream cheese / peanut butter`
                     },
                     {
                         id: 'meal_3',
-                        title: 'Mittagessen (Hähnchen-Reis / HelloFresh)',
-                        desc: 'Mo/Mi/Fr: HelloFresh (~850 kcal) | Di/Do/Sa/So: Gebratener Hähnchen-Reis mit 3 Eiern',
+                        title: 'Lunch (Chicken Rice / Meal Kit)',
+                        desc: 'Mon/Wed/Fri: Meal kit (~850 kcal) | Tue/Thu/Sat/Sun: Fried chicken rice with 3 eggs',
                         kcal: 1020,
                         protein: 70,
-                        recipe: `Pro Portion:
-• 250g Hähnchenbrustfilet
-• 150g Reis (Rohgewicht)
-• 3 ganze Eier
-• 125g TK-Gemüsemix
-• 15g Olivenöl + Sojasauce`
+                        recipe: `Per serving:
+- 250g chicken breast
+- 150g rice (dry weight)
+- 3 whole eggs
+- 125g frozen mixed veggies
+- 15g olive oil + soy sauce`
                     },
                     {
                         id: 'meal_4',
-                        title: 'Protein-Quark-Bowl',
-                        desc: '300g Magerquark + 1 Apfel + 20g Mandeln + Honig',
+                        title: 'Protein Quark Bowl',
+                        desc: '300g low-fat quark + 1 apple + 20g almonds + honey',
                         kcal: 570,
                         protein: 47,
-                        recipe: `Zutaten:
-• 300g Magerquark
-• 1 großer Apfel (~150g, gewürfelt)
-• 20g Mandeln / Walnüsse
-• 15g Honig + Zimt`
+                        recipe: `Ingredients:
+- 300g quark / skyr
+- 1 large apple (~150g, diced)
+- 20g almonds or walnuts
+- 15g honey + cinnamon`
                     }
                 ],
                 groceries: {
-                    montag: {
-                        title: 'Montags-Einkauf (Prep Woche)',
+                    monday: {
+                        title: 'Monday Prep Run',
                         items: [
-                            { id: 'gm_1', label: '1x Eier (10er oder 30er Tray)' },
-                            { id: 'gm_2', label: '1x Vollkornbrot' },
-                            { id: 'gm_3', label: '2x Magerquark (je 500g)' },
-                            { id: 'gm_4', label: '2L Milch (1,5%)' },
-                            { id: 'gm_5', label: '1x Hähnchenbrust (1kg Packung)' },
-                            { id: 'gm_6', label: '1x TK-Gemüsemix (750g)' },
-                            { id: 'gm_7', label: 'TK-Beerenmischung & Äpfel' }
+                            { id: 'gm_1', label: 'Eggs (10x or 30x tray)' },
+                            { id: 'gm_2', label: 'Whole-grain bread' },
+                            { id: 'gm_3', label: '2x Quark / Skyr (500g each)' },
+                            { id: 'gm_4', label: '2L Milk (1.5%)' },
+                            { id: 'gm_5', label: 'Chicken breast (1kg pack)' },
+                            { id: 'gm_6', label: 'Frozen mixed veggies (750g)' },
+                            { id: 'gm_7', label: 'Frozen berries & apples' }
                         ]
                     },
-                    freitag: {
-                        title: 'Freitags-Einkauf (Wochenende)',
+                    friday: {
+                        title: 'Friday Top-Up',
                         items: [
-                            { id: 'gf_1', label: '1x Eier (10er - Puffer)' },
-                            { id: 'gf_2', label: '2x Magerquark (je 500g)' },
-                            { id: 'gf_3', label: '1L Milch (1,5%)' },
-                            { id: 'gf_4', label: '1x TK-Gemüsemix (750g)' },
-                            { id: 'gf_5', label: 'Äpfel' }
+                            { id: 'gf_1', label: 'Eggs (10x buffer)' },
+                            { id: 'gf_2', label: '2x Quark / Skyr (500g each)' },
+                            { id: 'gf_3', label: '1L Milk (1.5%)' },
+                            { id: 'gf_4', label: 'Frozen mixed veggies (750g)' },
+                            { id: 'gf_5', label: 'Apples' }
                         ]
                     },
-                    vorrat: {
-                        title: 'Monats-Vorrat (~50€ einmalig)',
+                    pantry: {
+                        title: 'Monthly Pantry (~€50)',
                         items: [
-                            { id: 'gv_1', label: 'Reis (5kg Sack)' },
-                            { id: 'gv_2', label: 'Haferflocken (zart, 8x 500g)' },
-                            { id: 'gv_3', label: '100% Erdnussmus (1kg Glas)' },
-                            { id: 'gv_4', label: 'Nüsse (Mandeln/Erdnüsse 1,2kg)' },
-                            { id: 'gv_5', label: 'Whey Protein (1kg)' },
-                            { id: 'gv_6', label: 'Kreatin Monohydrat (500g)' },
-                            { id: 'gv_7', label: 'Elektrolyte-Pulver' }
+                            { id: 'gv_1', label: 'Rice (5kg bag)' },
+                            { id: 'gv_2', label: 'Rolled oats (8x 500g)' },
+                            { id: 'gv_3', label: '100% Peanut butter (1kg jar)' },
+                            { id: 'gv_4', label: 'Nuts (almonds / peanuts 1.2kg)' },
+                            { id: 'gv_5', label: 'Whey protein (1kg)' },
+                            { id: 'gv_6', label: 'Creatine monohydrate (500g)' },
+                            { id: 'gv_7', label: 'Electrolyte powder' }
                         ]
                     }
                 },
@@ -761,21 +819,168 @@ Zubereitung:
         const currentMonthKey = `${todayObj.getFullYear()}-${todayObj.getMonth()}`;
 
         let activeWorkoutDayIdx = todayMonIdx;
-        let activeGroceryTab = (todayMonIdx === 4) ? 'freitag' : 'montag';
+        let activeWorkoutWeekIdx = 0;
+        let activeGroceryTab = (todayMonIdx === 4) ? 'friday' : 'monday';
         let calViewYear = todayObj.getFullYear();
         let calViewMonth = todayObj.getMonth();
         let selectedCalDateISO = todayISO;
         let currentSettingsTab = 'splits';
 
-        // --- LOCAL CACHE STORAGE ---
+        // =========================================================================
+        // SPLIT & LOCK HELPERS
+        // =========================================================================
+        function getActiveSplit() {
+            return db.splits.find(s => s.id === db.activeSplitId) || db.splits[0] || null;
+        }
+
+        function isBiWeeklySplit(split) {
+            return !!(split && split.cadence === 'biweekly');
+        }
+
+        function normalizeSchedule(split) {
+            const targetLen = isBiWeeklySplit(split) ? 14 : 7;
+            if (!Array.isArray(split.schedule)) split.schedule = [];
+            while (split.schedule.length < targetLen) split.schedule.push(null);
+            if (split.schedule.length > targetLen) split.schedule = split.schedule.slice(0, targetLen);
+            return split.schedule;
+        }
+
+        function getCurrentScheduledWeekIdx(split) {
+            if (!isBiWeeklySplit(split)) return 0;
+            return getBiWeeklyWeekIndex(todayObj, db.anchorMondayISO);
+        }
+
+        function getEffectiveTodaySlot(split) {
+            const autoWeekIdx = getCurrentScheduledWeekIdx(split);
+            if (db.lockedDaySlot && typeof db.lockedDaySlot.dayIdx === 'number') {
+                const lockedWeek = isBiWeeklySplit(split) ? (db.lockedDaySlot.weekIdx ? 1 : 0) : 0;
+                return {
+                    dayIdx: db.lockedDaySlot.dayIdx,
+                    weekIdx: lockedWeek,
+                    isLocked: true
+                };
+            }
+            return {
+                dayIdx: todayMonIdx,
+                weekIdx: autoWeekIdx,
+                isLocked: false
+            };
+        }
+
+        function getTemplateForSlot(dayIdx, weekIdx = 0, splitOverride = null) {
+            const split = splitOverride || getActiveSplit();
+            if (!split) return null;
+            const schedule = normalizeSchedule(split);
+            const slotIdx = isBiWeeklySplit(split) ? (weekIdx * 7 + dayIdx) : dayIdx;
+            return getTemplateById(schedule[slotIdx]);
+        }
+
+        function getTemplateById(tplId) {
+            if (!tplId) return null;
+            return db.workoutTemplates.find(t => t.id === tplId) || null;
+        }
+
+        function getExerciseById(exId) {
+            return db.exercises.find(e => e.id === exId) || null;
+        }
+
+        function getTemplateExercises(tpl) {
+            if (!tpl || !tpl.exerciseIds) return [];
+            return tpl.exerciseIds.map(id => getExerciseById(id)).filter(Boolean);
+        }
+
+        // =========================================================================
+        // LOCK DAY MODAL
+        // =========================================================================
+        function openLockDayModal() {
+            const split = getActiveSplit();
+            if (!split) return;
+            const biweekly = isBiWeeklySplit(split);
+            const effective = getEffectiveTodaySlot(split);
+            const container = document.getElementById('lock-day-options');
+
+            let html = '';
+            const weeks = biweekly ? [0, 1] : [0];
+            weeks.forEach(wIdx => {
+                if (biweekly) {
+                    html += `<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 pt-2 first:pt-0">Week ${wIdx + 1} (${wIdx === 0 ? 'A' : 'B'})</p>`;
+                }
+                DAY_NAMES.forEach((dayName, dIdx) => {
+                    const tpl = getTemplateForSlot(dIdx, wIdx, split);
+                    const isCurrentLock = effective.isLocked && effective.dayIdx === dIdx && effective.weekIdx === wIdx;
+                    html += `
+                        <button onclick="lockDayToSlot(${dIdx}, ${wIdx})"
+                                class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl border text-left transition-all active:scale-[0.99] ${isCurrentLock ? 'bg-brand-500/15 border-brand-500 text-white' : 'bg-darkbg border-darkborder/80 text-slate-200 hover:border-brand-500/60'}">
+                            <div>
+                                <p class="text-xs font-bold">${dayName}${biweekly ? ` · W${wIdx + 1}` : ''}</p>
+                                <p class="text-[10px] text-slate-400">${tpl ? tpl.name : 'Rest Day'}</p>
+                            </div>
+                            ${isCurrentLock ? '<i class="fa-solid fa-lock text-brand-400 text-xs"></i>' : '<i class="fa-solid fa-chevron-right text-slate-600 text-xs"></i>'}
+                        </button>
+                    `;
+                });
+            });
+
+            container.innerHTML = html;
+            const modal = document.getElementById('lock-day-modal');
+            const content = document.getElementById('lock-day-modal-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeLockDayModal() {
+            const modal = document.getElementById('lock-day-modal');
+            const content = document.getElementById('lock-day-modal-content');
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 180);
+        }
+
+        function lockDayToSlot(dayIdx, weekIdx) {
+            db.lockedDaySlot = { dayIdx, weekIdx };
+            const split = getActiveSplit();
+            const tpl = getTemplateForSlot(dayIdx, weekIdx, split);
+            const log = getLogForDate(todayISO);
+            log.templateId = tpl ? tpl.id : null;
+
+            saveLocalCache();
+            markDirty();
+            closeLockDayModal();
+
+            activeWorkoutDayIdx = dayIdx;
+            activeWorkoutWeekIdx = weekIdx;
+            renderAll();
+        }
+
+        function clearDayLock() {
+            db.lockedDaySlot = null;
+            const split = getActiveSplit();
+            const eff = getEffectiveTodaySlot(split);
+            const tpl = getTemplateForSlot(eff.dayIdx, eff.weekIdx, split);
+            const log = getLogForDate(todayISO);
+            log.templateId = tpl ? tpl.id : null;
+
+            saveLocalCache();
+            markDirty();
+
+            activeWorkoutDayIdx = eff.dayIdx;
+            activeWorkoutWeekIdx = eff.weekIdx;
+            renderAll();
+        }
+
+        // =========================================================================
+        // CACHE & SUPABASE SYNC
+        // =========================================================================
         function saveLocalCache() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(db));
         }
 
         function loadLocalCache() {
             try {
-                // Migrate from v5 cache if v6 is empty
-                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gym_tracker_v5_cache');
+                const raw = localStorage.getItem(CACHE_STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     db = { ...getDefaultDatabase(), ...parsed };
@@ -795,38 +1000,33 @@ Zubereitung:
             }
         }
 
-        // --- TWO-WAY OFFLINE-FIRST SYNC ENGINE ---
-        // Step 1: If local browser has offline changes (dirty === true), push them to Supabase FIRST.
-        // Step 2: Once local queue is flushed (or if clean), pull latest cloud state so PC & Phone stay identical.
-        async function pushDirtyQueueToSupabase() {
+        async function pushQueueToSupabase() {
             if (!initSupabaseClient()) return false;
-            const q = getSyncQueue();
-            if (!q.dirty) return true;
+            const queue = getSyncQueue();
+            if (!queue.dirty) return true;
 
             try {
-                // Process deletions first
-                if (q.deletedExercises.length > 0) {
-                    const { error } = await supabaseClient.from('exercises').delete().in('id', q.deletedExercises);
+                if (queue.deletedExercises.length > 0) {
+                    const { error } = await supabaseClient.from('exercises').delete().in('id', queue.deletedExercises);
                     if (error) throw error;
                 }
-                if (q.deletedTemplates.length > 0) {
-                    const { error } = await supabaseClient.from('workout_templates').delete().in('id', q.deletedTemplates);
+                if (queue.deletedTemplates.length > 0) {
+                    const { error } = await supabaseClient.from('workout_templates').delete().in('id', queue.deletedTemplates);
                     if (error) throw error;
                 }
-                if (q.deletedSplits.length > 0) {
-                    const { error } = await supabaseClient.from('splits').delete().in('id', q.deletedSplits);
+                if (queue.deletedSplits.length > 0) {
+                    const { error } = await supabaseClient.from('splits').delete().in('id', queue.deletedSplits);
                     if (error) throw error;
                 }
-                if (q.deletedMeals.length > 0) {
-                    const { error } = await supabaseClient.from('meals').delete().in('id', q.deletedMeals);
+                if (queue.deletedMeals.length > 0) {
+                    const { error } = await supabaseClient.from('meals').delete().in('id', queue.deletedMeals);
                     if (error) throw error;
                 }
-                if (q.deletedGroceries.length > 0) {
-                    const { error } = await supabaseClient.from('groceries').delete().in('id', q.deletedGroceries);
+                if (queue.deletedGroceries.length > 0) {
+                    const { error } = await supabaseClient.from('groceries').delete().in('id', queue.deletedGroceries);
                     if (error) throw error;
                 }
 
-                // Batch upsert all current local tables
                 if (db.exercises.length > 0) {
                     const { error } = await supabaseClient.from('exercises').upsert(
                         db.exercises.map(ex => ({
@@ -871,6 +1071,7 @@ Zubereitung:
                         db.splits.map(sp => ({
                             id: sp.id,
                             name: sp.name,
+                            cadence: sp.cadence || 'weekly',
                             schedule: sp.schedule
                         }))
                     );
@@ -892,10 +1093,10 @@ Zubereitung:
                     if (error) throw error;
                 }
 
-                const grocRows = [];
-                ['montag', 'freitag', 'vorrat'].forEach(cat => {
+                const groceryRows = [];
+                ['monday', 'friday', 'pantry'].forEach(cat => {
                     (db.groceries[cat]?.items || []).forEach((item, idx) => {
-                        grocRows.push({
+                        groceryRows.push({
                             id: item.id,
                             category: cat,
                             label: item.label,
@@ -903,8 +1104,8 @@ Zubereitung:
                         });
                     });
                 });
-                if (grocRows.length > 0) {
-                    const { error } = await supabaseClient.from('groceries').upsert(grocRows);
+                if (groceryRows.length > 0) {
+                    const { error } = await supabaseClient.from('groceries').upsert(groceryRows);
                     if (error) throw error;
                 }
 
@@ -924,12 +1125,13 @@ Zubereitung:
                 const { error: stateErr } = await supabaseClient.from('app_state').upsert({
                     id: 1,
                     active_split_id: db.activeSplitId,
+                    anchor_monday_iso: db.anchorMondayISO,
+                    locked_day_slot: db.lockedDaySlot,
                     monthly_grocery_month: db.monthlyGroceryMonth,
                     monthly_grocery_checks: db.monthlyGroceryChecks
                 });
                 if (stateErr) throw stateErr;
 
-                // Clear dirty queue now that Supabase has everything
                 saveSyncQueue({
                     dirty: false,
                     deletedExercises: [],
@@ -941,27 +1143,18 @@ Zubereitung:
                 });
                 return true;
             } catch (err) {
-                console.warn('Offline queue flush postponed:', err.message);
-                supabaseLastError = err.message;
+                console.warn('Queue flush postponed:', err.message);
+                supabaseError = err.message;
                 supabaseConnected = false;
                 updateSyncBadge();
                 return false;
             }
         }
 
-        async function pullCloudToLocal() {
+        async function pullSupabaseToLocal() {
             if (!initSupabaseClient()) return false;
             try {
-                const [
-                    exRes,
-                    tplRes,
-                    splitRes,
-                    mealRes,
-                    grocRes,
-                    logsRes,
-                    stateRes,
-                    histRes
-                ] = await Promise.all([
+                const [exRes, tplRes, splitRes, mealRes, grocRes, logsRes, stateRes, histRes] = await Promise.all([
                     supabaseClient.from('exercises').select('*').order('created_at', { ascending: true }),
                     supabaseClient.from('workout_templates').select('*').order('created_at', { ascending: true }),
                     supabaseClient.from('splits').select('*').order('created_at', { ascending: true }),
@@ -997,7 +1190,8 @@ Zubereitung:
                     db.splits = splitRes.data.map(r => ({
                         id: r.id,
                         name: r.name,
-                        schedule: Array.isArray(r.schedule) ? r.schedule : [null, null, null, null, null, null, null]
+                        cadence: r.cadence || (Array.isArray(r.schedule) && r.schedule.length > 7 ? 'biweekly' : 'weekly'),
+                        schedule: Array.isArray(r.schedule) ? r.schedule : []
                     }));
                 }
 
@@ -1014,14 +1208,12 @@ Zubereitung:
 
                 if (grocRes.data && grocRes.data.length > 0) {
                     const grouped = {
-                        montag: { title: 'Montags-Einkauf (Prep Woche)', items: [] },
-                        freitag: { title: 'Freitags-Einkauf (Wochenende)', items: [] },
-                        vorrat: { title: 'Monats-Vorrat (~50€ einmalig)', items: [] }
+                        monday: { title: 'Monday Prep Run', items: [] },
+                        friday: { title: 'Friday Top-Up', items: [] },
+                        pantry: { title: 'Monthly Pantry (~€50)', items: [] }
                     };
                     grocRes.data.forEach(r => {
-                        if (grouped[r.category]) {
-                            grouped[r.category].items.push({ id: r.id, label: r.label });
-                        }
+                        if (grouped[r.category]) grouped[r.category].items.push({ id: r.id, label: r.label });
                     });
                     db.groceries = grouped;
                 }
@@ -1042,6 +1234,8 @@ Zubereitung:
 
                 if (stateRes.data) {
                     if (stateRes.data.active_split_id) db.activeSplitId = stateRes.data.active_split_id;
+                    if (stateRes.data.anchor_monday_iso) db.anchorMondayISO = stateRes.data.anchor_monday_iso;
+                    if (stateRes.data.locked_day_slot !== undefined) db.lockedDaySlot = stateRes.data.locked_day_slot;
                     if (stateRes.data.monthly_grocery_month === currentMonthKey) {
                         db.monthlyGroceryMonth = currentMonthKey;
                         db.monthlyGroceryChecks = stateRes.data.monthly_grocery_checks || {};
@@ -1060,113 +1254,95 @@ Zubereitung:
                 }
 
                 supabaseConnected = true;
-                supabaseLastError = '';
+                supabaseError = '';
                 ensureTodayLog();
                 saveLocalCache();
                 return true;
             } catch (err) {
-                console.warn('Cloud pull skipped (offline):', err.message);
+                console.warn('Cloud pull skipped:', err.message);
                 supabaseConnected = false;
-                supabaseLastError = err.message;
+                supabaseError = err.message;
                 return false;
             }
         }
 
         async function triggerAutoSync() {
-            if (isSyncingNow) return false;
-            if (!navigator.onLine) {
+            if (isSyncing || !navigator.onLine) {
                 updateSyncBadge();
                 return false;
             }
             if (!initSupabaseClient()) return false;
 
-            isSyncingNow = true;
+            isSyncing = true;
             updateSyncBadge();
 
             try {
-                // 1. Push any local offline edits FIRST so gym changes are never overwritten
-                const pushed = await pushDirtyQueueToSupabase();
+                const pushed = await pushQueueToSupabase();
                 if (!pushed) {
-                    isSyncingNow = false;
+                    isSyncing = false;
                     updateSyncBadge();
                     return false;
                 }
-
-                // 2. Pull latest cloud state
-                const pulled = await pullCloudToLocal();
-                isSyncingNow = false;
+                const pulled = await pullSupabaseToLocal();
+                isSyncing = false;
                 updateSyncBadge();
-
                 if (pulled) {
                     renderAll();
-                    if (!document.getElementById('settings-modal').classList.contains('hidden') && currentSettingsTab === 'data') {
-                        renderSettingsData();
+                    if (!document.getElementById('settings-modal').classList.contains('hidden') && currentSettingsTab === 'sync') {
+                        renderSettingsSync();
                     }
                 }
                 return pulled;
-            } catch (e) {
-                isSyncingNow = false;
+            } catch (err) {
+                isSyncing = false;
                 supabaseConnected = false;
                 updateSyncBadge();
                 return false;
             }
         }
 
-        // Automatic background listeners when phone regains Wi-Fi / cellular or tab reopens
-        window.addEventListener('online', () => {
-            updateSyncBadge();
-            triggerAutoSync();
-        });
-        window.addEventListener('offline', () => {
-            updateSyncBadge();
-        });
+        window.addEventListener('online', () => { updateSyncBadge(); triggerAutoSync(); });
+        window.addEventListener('offline', updateSyncBadge);
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && navigator.onLine) {
-                triggerAutoSync();
-            }
+            if (document.visibilityState === 'visible' && navigator.onLine) triggerAutoSync();
         });
-        // Periodic background check every 30s when online & dirty
         setInterval(() => {
-            if (navigator.onLine && getSyncQueue().dirty && !isSyncingNow) {
-                triggerAutoSync();
-            }
+            if (navigator.onLine && getSyncQueue().dirty && !isSyncing) triggerAutoSync();
         }, 30000);
 
-        // Record Exercise Progress Snapshot (1 entry per exercise per date, updated live on changes)
+        // =========================================================================
+        // LOGS & HISTORY
+        // =========================================================================
         function recordExerciseHistorySnapshot(ex) {
             if (!ex) return;
-            const existingIdx = db.exerciseHistory.findIndex(
-                h => h.exercise_id === ex.id && h.date_iso === todayISO
-            );
-            let entry;
-            if (existingIdx > -1) {
-                entry = db.exerciseHistory[existingIdx];
-                entry.weight = ex.weight;
-                entry.sets = ex.sets;
-                entry.reps = ex.reps;
+            const idx = db.exerciseHistory.findIndex(h => h.exercise_id === ex.id && h.date_iso === todayISO);
+            if (idx > -1) {
+                db.exerciseHistory[idx].weight = ex.weight;
+                db.exerciseHistory[idx].sets = ex.sets;
+                db.exerciseHistory[idx].reps = ex.reps;
             } else {
-                entry = {
+                db.exerciseHistory.unshift({
                     id: `${ex.id}_${todayISO}`,
                     exercise_id: ex.id,
                     date_iso: todayISO,
                     weight: ex.weight,
                     sets: ex.sets,
                     reps: ex.reps
-                };
-                db.exerciseHistory.unshift(entry);
+                });
             }
         }
 
         function ensureTodayLog() {
             if (!db.dailyLogs[todayISO]) {
-                const activeSplit = getActiveSplit();
-                const tplId = activeSplit ? activeSplit.schedule[todayMonIdx] : null;
+                const split = getActiveSplit();
+                const eff = getEffectiveTodaySlot(split);
+                const tpl = getTemplateForSlot(eff.dayIdx, eff.weekIdx, split);
                 db.dailyLogs[todayISO] = {
                     completedMeals: [],
                     completedSets: {},
                     groceryChecks: {},
-                    splitId: activeSplit ? activeSplit.id : null,
-                    templateId: tplId
+                    splitId: split ? split.id : null,
+                    templateId: tpl ? tpl.id : null
                 };
             }
         }
@@ -1179,36 +1355,19 @@ Zubereitung:
             return db.dailyLogs[dateISO] || null;
         }
 
-        function getActiveSplit() {
-            return db.splits.find(s => s.id === db.activeSplitId) || db.splits[0] || null;
-        }
-
-        function getTemplateById(tplId) {
-            if (!tplId) return null;
-            return db.workoutTemplates.find(t => t.id === tplId) || null;
-        }
-
-        function getExerciseById(exId) {
-            return db.exercises.find(e => e.id === exId) || null;
-        }
-
-        function getTemplateExercises(tpl) {
-            if (!tpl || !tpl.exerciseIds) return [];
-            return tpl.exerciseIds.map(id => getExerciseById(id)).filter(Boolean);
-        }
-
-        function getWorkoutForDayIndex(dayIdx) {
-            const split = getActiveSplit();
-            if (!split) return null;
-            const tplId = split.schedule[dayIdx];
-            return getTemplateById(tplId);
-        }
-
-        // --- INIT ---
+        // =========================================================================
+        // INIT & NAVIGATION
+        // =========================================================================
         async function initApp() {
-            const options = { weekday: 'long', day: '2-digit', month: 'short' };
-            document.getElementById('current-date-banner').innerText = todayObj.toLocaleDateString('de-DE', options);
+            document.getElementById('current-date-banner').innerText = todayObj.toLocaleDateString('en-US', {
+                weekday: 'long', month: 'short', day: '2-digit'
+            });
             loadLocalCache();
+            const split = getActiveSplit();
+            const eff = getEffectiveTodaySlot(split);
+            activeWorkoutDayIdx = eff.dayIdx;
+            activeWorkoutWeekIdx = eff.weekIdx;
+
             renderAll();
             updateSyncBadge();
             await triggerAutoSync();
@@ -1234,54 +1393,76 @@ Zubereitung:
                 activeNav.classList.remove('text-slate-500');
                 activeNav.classList.add('text-brand-500');
             }
-            if (tabId === 'kalender') renderCalendar();
+            if (tabId === 'history') renderCalendar();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        // --- 1. DASHBOARD ---
+        // =========================================================================
+        // 1. TODAY DASHBOARD
+        // =========================================================================
         function renderDashboard() {
-            const activeSplit = getActiveSplit();
-            const todayTpl = getWorkoutForDayIndex(todayMonIdx);
+            const split = getActiveSplit();
+            const biweekly = isBiWeeklySplit(split);
+            const eff = getEffectiveTodaySlot(split);
+            const todayTpl = getTemplateForSlot(eff.dayIdx, eff.weekIdx, split);
             const todayExercises = getTemplateExercises(todayTpl);
             const todayLog = getLogForDate(todayISO);
 
-            document.getElementById('dash-day-badge').innerText = DAY_NAMES_MON_FIRST[todayMonIdx];
-            document.getElementById('dash-active-split-badge').innerText = activeSplit ? activeSplit.name : 'Kein Split';
+            const weekLabel = biweekly ? ` · Week ${eff.weekIdx + 1}` : '';
+            document.getElementById('dash-day-badge').innerText = `${DAY_NAMES[eff.dayIdx]}${weekLabel}`;
+            document.getElementById('dash-active-split-badge').innerText = split ? split.name : 'No Split';
+
+            const lockBtn = document.getElementById('lock-day-btn');
+            const lockIcon = document.getElementById('lock-day-icon');
+            const lockLabel = document.getElementById('lock-day-label');
+            const unlockBtn = document.getElementById('unlock-day-btn');
+
+            if (eff.isLocked) {
+                lockBtn.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all active:scale-95 flex items-center gap-1.5 bg-amber-500/15 border-amber-500/40 text-amber-300';
+                lockIcon.className = 'fa-solid fa-lock text-[9px] text-amber-300';
+                lockLabel.innerText = `Locked: ${DAY_SHORT[eff.dayIdx]}${biweekly ? ` W${eff.weekIdx + 1}` : ''}`;
+                unlockBtn.classList.remove('hidden');
+            } else {
+                lockBtn.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all active:scale-95 flex items-center gap-1.5 bg-darkbg/80 border-darkborder text-slate-200 hover:border-brand-500';
+                lockIcon.className = 'fa-solid fa-lock-open text-[9px] text-brand-400';
+                lockLabel.innerText = 'Lock Day';
+                unlockBtn.classList.add('hidden');
+            }
 
             if (!todayTpl) {
                 document.getElementById('dash-workout-title').innerText = 'Rest Day';
-                document.getElementById('dash-workout-desc').innerText = 'Regeneration & Erholung';
+                document.getElementById('dash-workout-desc').innerText = 'Recovery & regeneration';
             } else {
                 document.getElementById('dash-workout-title').innerText = todayTpl.name;
-                document.getElementById('dash-workout-desc').innerText = todayTpl.description || `${todayExercises.length} Übungen`;
+                document.getElementById('dash-workout-desc').innerText = todayTpl.description || `${todayExercises.length} exercises`;
             }
 
             // Workout Summary
             const wContainer = document.getElementById('dash-workout-container');
             wContainer.innerHTML = '';
             if (!todayTpl || todayExercises.length === 0) {
-                wContainer.innerHTML = `<div class="bg-darkcard border border-darkborder p-4 rounded-2xl text-center text-slate-400 text-sm"><i class="fa-solid fa-bed mb-1.5 text-lg block text-brand-400"></i>Heute ist Rest Day.</div>`;
+                wContainer.innerHTML = `<div class="bg-darkcard border border-darkborder p-4 rounded-2xl text-center text-slate-400 text-sm"><i class="fa-solid fa-bed mb-1.5 text-lg block text-brand-400"></i>Rest day today.</div>`;
             } else {
-                let pendingCount = 0;
+                let pending = 0;
                 todayExercises.forEach(ex => {
                     let doneSets = 0;
                     for (let i = 1; i <= ex.sets; i++) {
                         if (todayLog.completedSets[`${ex.id}_s${i}`]) doneSets++;
                     }
                     if (doneSets < ex.sets) {
-                        pendingCount++;
+                        pending++;
                         wContainer.innerHTML += `
                             <div onclick="switchTab('workout')" class="flex justify-between items-center bg-darkcard p-3 rounded-xl border border-darkborder cursor-pointer active:scale-[0.99]">
                                 <div>
                                     <span class="text-sm font-medium text-white block">${ex.name}</span>
-                                    <span class="text-[11px] text-slate-400 font-mono">${ex.weight} kg · ${ex.reps} Reps</span>
+                                    <span class="text-[11px] text-slate-400 font-mono">${ex.weight} kg · ${ex.reps} reps</span>
                                 </div>
                                 <span class="text-xs text-brand-400 font-mono font-bold">${doneSets} / ${ex.sets}</span>
                             </div>`;
                     }
                 });
-                if (pendingCount === 0) {
-                    wContainer.innerHTML = `<div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl text-center text-emerald-400 text-sm font-bold"><i class="fa-solid fa-check-circle mr-1"></i>Workout komplett!</div>`;
+                if (pending === 0) {
+                    wContainer.innerHTML = `<div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl text-center text-emerald-400 text-sm font-bold"><i class="fa-solid fa-check-circle mr-1"></i>Workout complete!</div>`;
                 }
             }
 
@@ -1293,14 +1474,14 @@ Zubereitung:
                 if (!todayLog.completedMeals.includes(meal.id)) {
                     missingMeals++;
                     mContainer.innerHTML += `
-                        <div onclick="switchTab('ernaehrung')" class="flex justify-between items-center bg-darkcard p-3 rounded-xl border border-darkborder cursor-pointer active:scale-[0.99]">
+                        <div onclick="switchTab('nutrition')" class="flex justify-between items-center bg-darkcard p-3 rounded-xl border border-darkborder cursor-pointer active:scale-[0.99]">
                             <span class="text-sm font-medium text-white truncate pr-2">${meal.title}</span>
                             <span class="text-[10px] bg-amber-500/20 text-amber-400 px-2 py-1 rounded shrink-0 font-bold">${meal.kcal} kcal</span>
                         </div>`;
                 }
             });
             if (missingMeals === 0) {
-                mContainer.innerHTML = `<div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl text-center text-emerald-400 text-sm font-bold"><i class="fa-solid fa-check-circle mr-1"></i>Alle Mahlzeiten getrackt!</div>`;
+                mContainer.innerHTML = `<div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl text-center text-emerald-400 text-sm font-bold"><i class="fa-solid fa-check-circle mr-1"></i>All meals logged!</div>`;
             }
 
             // Grocery Summary
@@ -1309,58 +1490,54 @@ Zubereitung:
             gContainer.innerHTML = '';
             if (todayMonIdx === 0 || todayMonIdx === 4) {
                 gWidget.classList.remove('hidden');
-                const key = todayMonIdx === 0 ? 'montag' : 'freitag';
-                const list = db.groceries[key];
+                const key = todayMonIdx === 0 ? 'monday' : 'friday';
                 let pending = 0;
-                list.items.forEach(item => {
+                db.groceries[key].items.forEach(item => {
                     if (!todayLog.groceryChecks[item.id]) {
                         pending++;
                         gContainer.innerHTML += `<div class="flex items-center text-sm text-slate-300 py-0.5"><i class="fa-solid fa-circle text-[6px] text-brand-500 mr-2"></i> ${item.label}</div>`;
                     }
                 });
                 if (pending === 0) {
-                    gContainer.innerHTML = `<div class="text-sm text-emerald-400 font-bold"><i class="fa-solid fa-check-circle mr-1"></i> Einkauf erledigt!</div>`;
+                    gContainer.innerHTML = `<div class="text-sm text-emerald-400 font-bold"><i class="fa-solid fa-check-circle mr-1"></i> Groceries done!</div>`;
                 }
             } else {
                 gWidget.classList.add('hidden');
             }
 
-            // Upcoming
-            const upcomingContainer = document.getElementById('dash-upcoming-container');
-            const tomorrowIdx = (todayMonIdx + 1) % 7;
-            const tomorrowTpl = getWorkoutForDayIndex(tomorrowIdx);
+            // Up Next
+            const tomorrowDayIdx = (eff.dayIdx + 1) % 7;
+            const tomorrowWeekIdx = biweekly ? (eff.dayIdx === 6 ? (eff.weekIdx === 0 ? 1 : 0) : eff.weekIdx) : 0;
+            const tomorrowTpl = getTemplateForSlot(tomorrowDayIdx, tomorrowWeekIdx, split);
             const tomorrowExCount = getTemplateExercises(tomorrowTpl).length;
-            const nextGroceryDay = (todayMonIdx < 4) ? 'Freitag' : 'Montag';
+            const nextGroceryTab = (todayMonIdx < 4) ? 'friday' : 'monday';
 
-            upcomingContainer.innerHTML = `
-                <div onclick="switchTab('workout'); renderWorkoutTab(${tomorrowIdx})" class="bg-darkcard border border-darkborder rounded-2xl p-3 flex flex-col justify-between active:scale-[0.98] transition-transform cursor-pointer">
+            document.getElementById('dash-upcoming-container').innerHTML = `
+                <div onclick="activeWorkoutWeekIdx=${tomorrowWeekIdx}; switchTab('workout'); renderWorkoutTab(${tomorrowDayIdx})" class="bg-darkcard border border-darkborder rounded-2xl p-3 flex flex-col justify-between active:scale-[0.98] transition-transform cursor-pointer">
                     <div class="flex items-center space-x-2 mb-2">
                         <div class="w-6 h-6 rounded-full bg-brand-500/10 text-brand-500 flex items-center justify-center"><i class="fa-solid fa-dumbbell text-[10px]"></i></div>
-                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wide">Morgen (${DAY_NAMES_MON_FIRST[tomorrowIdx].substring(0,2)})</p>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wide">Next (${DAY_SHORT[tomorrowDayIdx]}${biweekly ? ` W${tomorrowWeekIdx + 1}` : ''})</p>
                     </div>
                     <p class="text-sm font-bold text-white truncate">${tomorrowTpl ? tomorrowTpl.name : 'Rest Day'}</p>
-                    <p class="text-[10px] text-brand-400 mt-1 truncate">${tomorrowTpl ? tomorrowExCount + ' Übungen' : 'Regeneration'}</p>
+                    <p class="text-[10px] text-brand-400 mt-1 truncate">${tomorrowTpl ? tomorrowExCount + ' exercises' : 'Recovery'}</p>
                 </div>
-                <div onclick="switchTab('einkauf'); renderGroceryTab('${nextGroceryDay.toLowerCase()}')" class="bg-darkcard border border-darkborder rounded-2xl p-3 flex flex-col justify-between active:scale-[0.98] transition-transform cursor-pointer">
+                <div onclick="switchTab('groceries'); renderGroceryTab('${nextGroceryTab}')" class="bg-darkcard border border-darkborder rounded-2xl p-3 flex flex-col justify-between active:scale-[0.98] transition-transform cursor-pointer">
                     <div class="flex items-center space-x-2 mb-2">
                         <div class="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center"><i class="fa-solid fa-basket-shopping text-[10px]"></i></div>
-                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wide">Nächster Einkauf</p>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wide">Next Groceries</p>
                     </div>
-                    <p class="text-sm font-bold text-white">${nextGroceryDay}</p>
-                    <p class="text-[10px] text-emerald-400 mt-1 truncate">${nextGroceryDay === 'Freitag' ? 'Wochenend-Einkauf' : 'Haupt-Einkauf'}</p>
+                    <p class="text-sm font-bold text-white capitalize">${nextGroceryTab}</p>
+                    <p class="text-[10px] text-emerald-400 mt-1 truncate">${nextGroceryTab === 'friday' ? 'Weekend top-up' : 'Main prep run'}</p>
                 </div>`;
         }
 
-        // --- 2. CHECK-IN HISTORIE (CALENDAR) ---
+        // =========================================================================
+        // 2. HISTORY CALENDAR
+        // =========================================================================
         function changeCalendarMonth(delta) {
             calViewMonth += delta;
-            if (calViewMonth < 0) {
-                calViewMonth = 11;
-                calViewYear--;
-            } else if (calViewMonth > 11) {
-                calViewMonth = 0;
-                calViewYear++;
-            }
+            if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+            else if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
             renderCalendar();
         }
 
@@ -1370,39 +1547,31 @@ Zubereitung:
 
             const doneMeals = (log.completedMeals || []).length;
             const totalMeals = db.meals.length;
-            let kcal = 0;
-            let protein = 0;
+            let kcal = 0, protein = 0;
             db.meals.forEach(m => {
                 if ((log.completedMeals || []).includes(m.id)) {
                     kcal += Number(m.kcal) || 0;
                     protein += Number(m.protein) || 0;
                 }
             });
-            let mealStatus = 'none';
-            if (doneMeals > 0 && doneMeals >= totalMeals) mealStatus = 'full';
-            else if (doneMeals > 0) mealStatus = 'partial';
+            const mealStatus = doneMeals === 0 ? 'none' : (doneMeals >= totalMeals ? 'full' : 'partial');
 
             const tpl = getTemplateById(log.templateId);
             const exercises = getTemplateExercises(tpl);
-            let totalSets = 0;
-            let doneSets = 0;
+            let totalSets = 0, doneSets = 0;
             exercises.forEach(ex => {
                 totalSets += ex.sets;
                 for (let i = 1; i <= ex.sets; i++) {
                     if (log.completedSets && log.completedSets[`${ex.id}_s${i}`]) doneSets++;
                 }
             });
-            let workoutStatus = 'none';
-            if (totalSets > 0) {
-                if (doneSets >= totalSets) workoutStatus = 'full';
-                else if (doneSets > 0) workoutStatus = 'partial';
-            }
+            const workoutStatus = totalSets === 0 ? 'none' : (doneSets >= totalSets ? 'full' : (doneSets > 0 ? 'partial' : 'none'));
 
             return { workoutStatus, mealStatus, doneSets, totalSets, doneMeals, totalMeals, kcal, protein, tpl, exercises };
         }
 
         function renderCalendar() {
-            document.getElementById('cal-month-label').innerText = `${MONTH_NAMES_SHORT[calViewMonth]} ${calViewYear}`;
+            document.getElementById('cal-month-label').innerText = `${MONTH_NAMES[calViewMonth]} ${calViewYear}`;
             const grid = document.getElementById('cal-days-grid');
             grid.innerHTML = '';
 
@@ -1410,13 +1579,8 @@ Zubereitung:
             const startOffset = getMonFirstDayIndex(firstDay);
             const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
 
-            let monthWorkouts = 0;
-            let monthMealsFull = 0;
-            let monthPerfect = 0;
-
-            for (let i = 0; i < startOffset; i++) {
-                grid.innerHTML += `<div class="h-11"></div>`;
-            }
+            let monthWorkouts = 0, monthMealsFull = 0, monthPerfect = 0;
+            for (let i = 0; i < startOffset; i++) grid.innerHTML += `<div class="h-11"></div>`;
 
             for (let d = 1; d <= daysInMonth; d++) {
                 const dateObj = new Date(calViewYear, calViewMonth, d);
@@ -1427,54 +1591,38 @@ Zubereitung:
 
                 if (status.workoutStatus === 'full') monthWorkouts++;
                 if (status.mealStatus === 'full') monthMealsFull++;
-                if (status.mealStatus === 'full' && (status.workoutStatus === 'full' || status.totalSets === 0)) {
-                    if (status.doneMeals > 0) monthPerfect++;
-                }
+                if (status.mealStatus === 'full' && (status.workoutStatus === 'full' || status.totalSets === 0) && status.doneMeals > 0) monthPerfect++;
 
-                let wDotClass = 'bg-slate-700/50';
-                if (status.workoutStatus === 'full') wDotClass = 'bg-brand-500';
-                else if (status.workoutStatus === 'partial') wDotClass = 'bg-brand-500/40';
-
-                let mDotClass = 'bg-slate-700/50';
-                if (status.mealStatus === 'full') mDotClass = 'bg-amber-400';
-                else if (status.mealStatus === 'partial') mDotClass = 'bg-amber-400/40';
-
+                const wDot = status.workoutStatus === 'full' ? 'bg-brand-500' : (status.workoutStatus === 'partial' ? 'bg-brand-500/40' : 'bg-slate-700/50');
+                const mDot = status.mealStatus === 'full' ? 'bg-amber-400' : (status.mealStatus === 'partial' ? 'bg-amber-400/40' : 'bg-slate-700/50');
                 const circleClass = isSelected
                     ? 'bg-white text-darkbg font-black shadow-md scale-105'
-                    : isToday
-                        ? 'bg-brand-500/20 text-brand-400 border border-brand-500/50 font-bold'
-                        : 'text-slate-200 hover:bg-darkbg/60 font-medium';
+                    : isToday ? 'bg-brand-500/20 text-brand-400 border border-brand-500/50 font-bold' : 'text-slate-200 hover:bg-darkbg/60 font-medium';
 
                 const cell = document.createElement('button');
                 cell.className = 'flex flex-col items-center justify-center py-1 rounded-xl transition-all active:scale-95';
-                cell.onclick = () => {
-                    selectedCalDateISO = iso;
-                    renderCalendar();
-                };
+                cell.onclick = () => { selectedCalDateISO = iso; renderCalendar(); };
                 cell.innerHTML = `
-                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs transition-all ${circleClass}">
-                        ${d}
-                    </div>
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs transition-all ${circleClass}">${d}</div>
                     <div class="flex items-center gap-1 mt-1">
-                        <span class="w-1.5 h-1.5 rounded-full ${wDotClass}"></span>
-                        <span class="w-1.5 h-1.5 rounded-full ${mDotClass}"></span>
-                    </div>
-                `;
+                        <span class="w-1.5 h-1.5 rounded-full ${wDot}"></span>
+                        <span class="w-1.5 h-1.5 rounded-full ${mDot}"></span>
+                    </div>`;
                 grid.appendChild(cell);
             }
 
             document.getElementById('cal-stat-workouts').innerText = monthWorkouts;
             document.getElementById('cal-stat-meals').innerText = monthMealsFull;
             document.getElementById('cal-stat-perfect').innerText = monthPerfect;
-
             renderCalendarDetail(selectedCalDateISO);
         }
 
         function renderCalendarDetail(iso) {
             const parts = iso.split('-');
             const dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-            const dateLabel = dateObj.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-            document.getElementById('cal-detail-date').innerText = dateLabel;
+            document.getElementById('cal-detail-date').innerText = dateObj.toLocaleDateString('en-US', {
+                weekday: 'long', month: 'long', day: '2-digit', year: 'numeric'
+            });
 
             const status = evaluateDayStatus(iso);
             const log = db.dailyLogs[iso];
@@ -1482,17 +1630,16 @@ Zubereitung:
 
             const body = document.getElementById('cal-detail-body');
             if (!log) {
-                document.getElementById('cal-detail-split-info').innerText = 'Keine Daten für diesen Tag';
-                body.innerHTML = `<p class="text-slate-500 py-2 text-center">An diesem Tag wurde noch nichts getrackt.</p>`;
+                document.getElementById('cal-detail-split-info').innerText = 'No logs for this day';
+                body.innerHTML = `<p class="text-slate-500 py-2 text-center">Nothing logged on this day.</p>`;
                 return;
             }
 
             document.getElementById('cal-detail-split-info').innerText = status.tpl
-                ? `Workout: ${status.tpl.name} (${status.doneSets}/${status.totalSets} Sätze)`
-                : 'Rest Day (Kein Training geplant)';
+                ? `Workout: ${status.tpl.name} (${status.doneSets}/${status.totalSets} sets)`
+                : 'Rest Day';
 
             let html = `<div class="space-y-2">`;
-
             if (status.tpl && status.exercises.length > 0) {
                 html += `<div class="bg-darkbg border border-darkborder/70 rounded-2xl p-3 space-y-1.5">
                     <p class="font-bold text-brand-400 text-[11px] uppercase tracking-wider"><i class="fa-solid fa-dumbbell mr-1"></i>Workout (${status.tpl.name})</p>`;
@@ -1503,7 +1650,7 @@ Zubereitung:
                     }
                     const icon = done >= ex.sets ? '<i class="fa-solid fa-circle-check text-brand-500"></i>' : done > 0 ? '<i class="fa-solid fa-circle-half-stroke text-amber-400"></i>' : '<i class="fa-regular fa-circle text-slate-600"></i>';
                     html += `<div class="flex justify-between items-center text-slate-300">
-                        <span>${icon} ${ex.name} <span class="text-slate-500">(${ex.weight}kg · ${ex.reps} Wdh.)</span></span>
+                        <span>${icon} ${ex.name} <span class="text-slate-500">(${ex.weight}kg · ${ex.reps} reps)</span></span>
                         <span class="font-mono text-[11px] text-slate-400">${done}/${ex.sets}</span>
                     </div>`;
                 });
@@ -1511,7 +1658,7 @@ Zubereitung:
             }
 
             html += `<div class="bg-darkbg border border-darkborder/70 rounded-2xl p-3 space-y-1.5">
-                <p class="font-bold text-amber-400 text-[11px] uppercase tracking-wider"><i class="fa-solid fa-utensils mr-1"></i>Ernährung (${status.doneMeals}/${status.totalMeals})</p>`;
+                <p class="font-bold text-amber-400 text-[11px] uppercase tracking-wider"><i class="fa-solid fa-utensils mr-1"></i>Nutrition (${status.doneMeals}/${status.totalMeals})</p>`;
             db.meals.forEach(m => {
                 const eaten = (log.completedMeals || []).includes(m.id);
                 html += `<div class="flex justify-between items-center ${eaten ? 'text-slate-200' : 'text-slate-500'}">
@@ -1520,15 +1667,40 @@ Zubereitung:
                 </div>`;
             });
             html += `</div></div>`;
-
             body.innerHTML = html;
         }
 
-        // --- 3. WORKOUT TAB ---
+        // =========================================================================
+        // 3. WORKOUT TAB
+        // =========================================================================
+        function setWorkoutWeekView(weekIdx) {
+            activeWorkoutWeekIdx = weekIdx;
+            renderWorkoutTab(activeWorkoutDayIdx);
+        }
+
         function renderWorkoutTab(dayIdx) {
             activeWorkoutDayIdx = dayIdx;
             const split = getActiveSplit();
+            const biweekly = isBiWeeklySplit(split);
             document.getElementById('workout-split-name').innerText = split ? split.name : 'Workout';
+
+            const weekToggle = document.getElementById('workout-week-toggle');
+            if (biweekly) {
+                weekToggle.classList.remove('hidden');
+                weekToggle.classList.add('grid');
+                ['w-week-btn-0', 'w-week-btn-1'].forEach((id, idx) => {
+                    const btn = document.getElementById(id);
+                    if (idx === activeWorkoutWeekIdx) {
+                        btn.className = 'py-1.5 rounded-xl text-xs font-bold bg-brand-600 text-white transition-colors';
+                    } else {
+                        btn.className = 'py-1.5 rounded-xl text-xs font-bold text-slate-400 transition-colors';
+                    }
+                });
+            } else {
+                weekToggle.classList.add('hidden');
+                weekToggle.classList.remove('grid');
+                activeWorkoutWeekIdx = 0;
+            }
 
             document.querySelectorAll('.w-day-btn').forEach(btn => {
                 const idx = Number(btn.getAttribute('data-day-idx'));
@@ -1541,34 +1713,27 @@ Zubereitung:
                 }
             });
 
-            const tpl = getWorkoutForDayIndex(dayIdx);
+            const tpl = getTemplateForSlot(dayIdx, activeWorkoutWeekIdx, split);
             const exercises = getTemplateExercises(tpl);
             const container = document.getElementById('workout-tab-container');
             container.innerHTML = '';
 
+            const weekSuffix = biweekly ? ` · Week ${activeWorkoutWeekIdx + 1}` : '';
             if (!tpl || exercises.length === 0) {
-                document.getElementById('workout-day-subtitle').innerText = `${DAY_NAMES_MON_FIRST[dayIdx]} · Rest Day`;
+                document.getElementById('workout-day-subtitle').innerText = `${DAY_NAMES[dayIdx]}${weekSuffix} · Rest Day`;
                 document.getElementById('workout-progress').innerText = 'Rest';
                 container.innerHTML = `<div class="text-center text-slate-400 py-8 text-sm space-y-2">
                     <i class="fa-solid fa-bed text-3xl text-brand-400 block"></i>
-                    <p class="font-bold text-white">Rest Day (${DAY_NAMES_MON_FIRST[dayIdx]})</p>
-                    <p class="text-xs text-slate-400">Kein Workout für diesen Tag zugewiesen.</p>
+                    <p class="font-bold text-white">Rest Day (${DAY_NAMES[dayIdx]}${weekSuffix})</p>
+                    <p class="text-xs text-slate-400">No exercises assigned to this slot.</p>
                 </div>`;
                 return;
             }
 
-            document.getElementById('workout-day-subtitle').innerText = `${DAY_NAMES_MON_FIRST[dayIdx]} · ${tpl.name}`;
-
+            document.getElementById('workout-day-subtitle').innerText = `${DAY_NAMES[dayIdx]}${weekSuffix} · ${tpl.name}`;
             const log = getLogForDate(todayISO);
-            if (dayIdx === todayMonIdx && log.templateId !== tpl.id) {
-                log.templateId = tpl.id;
-                saveLocalCache();
-                markLocalDirty();
-            }
 
-            let totalSets = 0;
-            let checkedSets = 0;
-
+            let totalSets = 0, checkedSets = 0;
             exercises.forEach(ex => {
                 totalSets += ex.sets;
                 for (let i = 1; i <= ex.sets; i++) {
@@ -1596,7 +1761,7 @@ Zubereitung:
             header.innerHTML = `
                 <div class="flex items-center gap-2 min-w-0">
                     <h4 class="font-bold text-sm truncate ${allChecked ? 'item-checked text-slate-400' : 'text-slate-100'}">${ex.name}</h4>
-                    <button onclick="openExerciseHistoryModal('${ex.id}')" title="Progress-Historie ansehen"
+                    <button onclick="openExerciseHistoryModal('${ex.id}')" title="Progress history"
                             class="w-7 h-7 rounded-lg bg-darkcard border border-darkborder text-slate-300 hover:border-brand-500 hover:text-brand-400 flex items-center justify-center shrink-0 active:scale-90 transition-all">
                         <i class="fa-solid fa-clock-rotate-left text-[11px]"></i>
                     </button>
@@ -1604,7 +1769,7 @@ Zubereitung:
                 <button onclick="toggleAllSets('${ex.id}')"
                         class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all active:scale-95 shrink-0 flex items-center gap-1 ${allChecked ? 'bg-brand-500 text-darkbg border-brand-500' : 'bg-darkcard text-slate-300 border-darkborder hover:border-brand-500'}">
                     <i class="fa-solid fa-check-double text-[10px]"></i>
-                    <span>${allChecked ? 'Erledigt' : 'Alle'}</span>
+                    <span>${allChecked ? 'Done' : 'All'}</span>
                 </button>
             `;
 
@@ -1618,7 +1783,7 @@ Zubereitung:
                            class="w-12 bg-transparent text-right text-brand-400 font-mono text-xs font-extrabold outline-none">
                 </div>
                 <div class="bg-darkcard border border-darkborder rounded-xl px-2 py-1.5 flex items-center justify-between">
-                    <span class="text-[10px] font-bold text-slate-500 uppercase">Sätze</span>
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">Sets</span>
                     <input type="number" inputmode="numeric" min="1" max="10" value="${ex.sets}"
                            onchange="updateMasterExercise('${ex.id}', 'sets', this.value)"
                            class="w-10 bg-transparent text-right text-white font-mono text-xs font-extrabold outline-none">
@@ -1652,7 +1817,6 @@ Zubereitung:
         function updateMasterExercise(exId, field, rawVal) {
             const ex = getExerciseById(exId);
             if (!ex) return;
-
             if (field === 'weight') {
                 const num = parseFloat(rawVal);
                 if (!isNaN(num) && num >= 0) ex.weight = num;
@@ -1663,11 +1827,9 @@ Zubereitung:
                 const num = parseInt(rawVal, 10);
                 if (!isNaN(num) && num >= 1 && num <= 100) ex.reps = num;
             }
-
             recordExerciseHistorySnapshot(ex);
             saveLocalCache();
-            markLocalDirty();
-
+            markDirty();
             renderWorkoutTab(activeWorkoutDayIdx);
             renderDashboard();
             renderCalendar();
@@ -1676,16 +1838,12 @@ Zubereitung:
         function toggleSingleSet(setId, exId) {
             if (navigator.vibrate) navigator.vibrate(15);
             const log = getLogForDate(todayISO);
-            const tpl = getWorkoutForDayIndex(activeWorkoutDayIdx);
+            const tpl = getTemplateForSlot(activeWorkoutDayIdx, activeWorkoutWeekIdx);
             if (tpl) log.templateId = tpl.id;
             log.completedSets[setId] = !log.completedSets[setId];
-
-            if (log.completedSets[setId] && exId) {
-                recordExerciseHistorySnapshot(getExerciseById(exId));
-            }
-
+            if (log.completedSets[setId] && exId) recordExerciseHistorySnapshot(getExerciseById(exId));
             saveLocalCache();
-            markLocalDirty();
+            markDirty();
             renderWorkoutTab(activeWorkoutDayIdx);
             renderDashboard();
             renderCalendar();
@@ -1696,7 +1854,7 @@ Zubereitung:
             const ex = getExerciseById(exId);
             if (!ex) return;
             const log = getLogForDate(todayISO);
-            const tpl = getWorkoutForDayIndex(activeWorkoutDayIdx);
+            const tpl = getTemplateForSlot(activeWorkoutDayIdx, activeWorkoutWeekIdx);
             if (tpl) log.templateId = tpl.id;
 
             let allDone = true;
@@ -1706,102 +1864,77 @@ Zubereitung:
             for (let i = 1; i <= ex.sets; i++) {
                 log.completedSets[`${exId}_s${i}`] = !allDone;
             }
-            if (!allDone) {
-                recordExerciseHistorySnapshot(ex);
-            }
-
+            if (!allDone) recordExerciseHistorySnapshot(ex);
             saveLocalCache();
-            markLocalDirty();
+            markDirty();
             renderWorkoutTab(activeWorkoutDayIdx);
             renderDashboard();
             renderCalendar();
         }
 
-        // --- EXERCISE PROGRESS HISTORY MODAL ---
+        // =========================================================================
+        // EXERCISE HISTORY MODAL
+        // =========================================================================
         function openExerciseHistoryModal(exId) {
             const ex = getExerciseById(exId);
             if (!ex) return;
-
             document.getElementById('history-modal-title').innerText = ex.name;
 
             const entries = (db.exerciseHistory || [])
                 .filter(h => h.exercise_id === exId)
                 .sort((a, b) => b.date_iso.localeCompare(a.date_iso));
 
-            const summaryEl = document.getElementById('history-modal-summary');
             const maxWeight = entries.length > 0 ? Math.max(...entries.map(e => Number(e.weight))) : ex.weight;
             const firstWeight = entries.length > 0 ? Number(entries[entries.length - 1].weight) : ex.weight;
-            const totalGain = Number((ex.weight - firstWeight).toFixed(1));
-            const gainPrefix = totalGain > 0 ? '+' : '';
+            const gain = Number((ex.weight - firstWeight).toFixed(1));
 
-            summaryEl.innerHTML = `
+            document.getElementById('history-modal-summary').innerHTML = `
                 <div class="bg-darkbg border border-darkborder rounded-2xl p-2.5 text-center">
-                    <p class="text-[9px] uppercase font-bold text-slate-400">Aktuell</p>
+                    <p class="text-[9px] uppercase font-bold text-slate-400">Current</p>
                     <p class="text-sm font-black text-brand-400 mt-0.5">${ex.weight} kg</p>
                 </div>
                 <div class="bg-darkbg border border-darkborder rounded-2xl p-2.5 text-center">
-                    <p class="text-[9px] uppercase font-bold text-slate-400">Bestwert</p>
+                    <p class="text-[9px] uppercase font-bold text-slate-400">Best</p>
                     <p class="text-sm font-black text-white mt-0.5">${maxWeight} kg</p>
                 </div>
                 <div class="bg-darkbg border border-darkborder rounded-2xl p-2.5 text-center">
-                    <p class="text-[9px] uppercase font-bold text-slate-400">Progress</p>
-                    <p class="text-sm font-black ${totalGain >= 0 ? 'text-emerald-400' : 'text-amber-400'} mt-0.5">${gainPrefix}${totalGain} kg</p>
+                    <p class="text-[9px] uppercase font-bold text-slate-400">Gain</p>
+                    <p class="text-sm font-black ${gain >= 0 ? 'text-emerald-400' : 'text-amber-400'} mt-0.5">${gain > 0 ? '+' : ''}${gain} kg</p>
                 </div>
             `;
 
             const bodyEl = document.getElementById('history-modal-body');
             if (entries.length === 0) {
-                bodyEl.innerHTML = `
-                    <div class="bg-darkbg border border-darkborder rounded-2xl p-4 text-center space-y-1.5">
-                        <p class="text-xs font-bold text-slate-200">Noch keine älteren Einträge</p>
-                        <p class="text-[11px] text-slate-400">Sobald du Sätze abhakst oder Gewicht/Reps anpasst, wird jeder Trainingstag hier chronologisch gespeichert.</p>
-                    </div>
-                `;
+                bodyEl.innerHTML = `<div class="bg-darkbg border border-darkborder rounded-2xl p-4 text-center text-xs text-slate-400">No history entries yet.</div>`;
             } else {
                 bodyEl.innerHTML = entries.map((item, index) => {
                     const prev = entries[index + 1];
-                    let diffBadge = '';
+                    let badge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-darkcard text-slate-400">Start</span>`;
                     if (prev) {
                         const wDiff = Number((item.weight - prev.weight).toFixed(1));
                         const rDiff = item.reps - prev.reps;
-                        if (wDiff > 0) {
-                            diffBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-400 border border-brand-500/30">+${wDiff} kg</span>`;
-                        } else if (wDiff < 0) {
-                            diffBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-400">${wDiff} kg</span>`;
-                        } else if (rDiff > 0) {
-                            diffBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400">+${rDiff} Reps</span>`;
-                        } else {
-                            diffBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-darkcard text-slate-400">= Gleich</span>`;
-                        }
-                    } else {
-                        diffBadge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-darkcard text-slate-400">Start</span>`;
+                        if (wDiff > 0) badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-400">+${wDiff} kg</span>`;
+                        else if (wDiff < 0) badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-400">${wDiff} kg</span>`;
+                        else if (rDiff > 0) badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400">+${rDiff} reps</span>`;
+                        else badge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-darkcard text-slate-400">= Same</span>`;
                     }
-
                     const parts = item.date_iso.split('-');
                     const dObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-                    const dateStr = dObj.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
-
                     return `
                         <div class="bg-darkbg border border-darkborder/80 rounded-2xl p-3 flex items-center justify-between gap-2">
                             <div>
-                                <p class="text-[11px] font-semibold text-slate-400">${dateStr}</p>
-                                <p class="text-xs font-extrabold text-white mt-0.5 font-mono">
-                                    <span class="text-brand-400">${item.weight} kg</span> · ${item.sets} Sätze × <span class="text-amber-400">${item.reps} Reps</span>
-                                </p>
+                                <p class="text-[11px] font-semibold text-slate-400">${dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' })}</p>
+                                <p class="text-xs font-extrabold text-white mt-0.5 font-mono"><span class="text-brand-400">${item.weight} kg</span> · ${item.sets} sets × <span class="text-amber-400">${item.reps} reps</span></p>
                             </div>
-                            ${diffBadge}
-                        </div>
-                    `;
+                            ${badge}
+                        </div>`;
                 }).join('');
             }
 
             const modal = document.getElementById('history-modal');
             const content = document.getElementById('history-modal-content');
             modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                content.classList.remove('scale-95');
-            }, 10);
+            setTimeout(() => { modal.classList.remove('opacity-0'); content.classList.remove('scale-95'); }, 10);
         }
 
         function closeHistoryModal() {
@@ -1812,14 +1945,16 @@ Zubereitung:
             setTimeout(() => modal.classList.add('hidden'), 180);
         }
 
-        // --- 4. EINKAUF TAB ---
+        // =========================================================================
+        // 4. GROCERIES TAB
+        // =========================================================================
         function renderGroceryTab(tabKey) {
             activeGroceryTab = tabKey;
             document.querySelectorAll('.g-day-btn').forEach(btn => {
                 btn.classList.remove('bg-brand-600', 'text-white', 'border-brand-500');
                 btn.classList.add('bg-darkcard', 'text-slate-400', 'border-darkborder');
             });
-            const activeBtn = Array.from(document.querySelectorAll('.g-day-btn')).find(b => b.innerText.toLowerCase().includes(tabKey === 'vorrat' ? 'monat' : tabKey.substring(0, 2)));
+            const activeBtn = Array.from(document.querySelectorAll('.g-day-btn')).find(b => b.innerText.toLowerCase().includes(tabKey === 'pantry' ? 'month' : tabKey.substring(0, 3)));
             if (activeBtn) {
                 activeBtn.classList.remove('bg-darkcard', 'text-slate-400', 'border-darkborder');
                 activeBtn.classList.add('bg-brand-600', 'text-white', 'border-brand-500');
@@ -1831,7 +1966,7 @@ Zubereitung:
             container.innerHTML = '';
 
             const todayLog = getLogForDate(todayISO);
-            const checkStore = tabKey === 'vorrat' ? db.monthlyGroceryChecks : todayLog.groceryChecks;
+            const checkStore = tabKey === 'pantry' ? db.monthlyGroceryChecks : todayLog.groceryChecks;
 
             listData.items.forEach(item => {
                 const isChecked = !!checkStore[item.id];
@@ -1841,7 +1976,7 @@ Zubereitung:
                     if (navigator.vibrate) navigator.vibrate(15);
                     checkStore[item.id] = !checkStore[item.id];
                     saveLocalCache();
-                    markLocalDirty();
+                    markDirty();
                     renderGroceryTab(tabKey);
                     renderDashboard();
                 };
@@ -1849,43 +1984,35 @@ Zubereitung:
                     <div class="w-6 h-6 rounded border mr-3 flex items-center justify-center shrink-0 transition-colors ${isChecked ? 'bg-brand-500 border-brand-500 text-darkbg' : 'border-darkborder bg-darkcard'}">
                         ${isChecked ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
                     </div>
-                    <span class="font-medium ${isChecked ? 'item-checked text-slate-500' : 'text-slate-200'}">${item.label}</span>
-                `;
+                    <span class="font-medium ${isChecked ? 'item-checked text-slate-500' : 'text-slate-200'}">${item.label}</span>`;
                 container.appendChild(div);
             });
         }
 
-        // --- 5. ERNÄHRUNG TAB ---
+        // =========================================================================
+        // 5. NUTRITION TAB
+        // =========================================================================
         function renderNutritionTab() {
             const container = document.getElementById('nutrition-list-container');
             container.innerHTML = '';
             const todayLog = getLogForDate(todayISO);
 
-            let totalCals = 0;
-            let totalProtein = 0;
-            let doneCals = 0;
-            let doneProtein = 0;
+            let totalCals = 0, totalProtein = 0, doneCals = 0, doneProtein = 0;
 
             db.meals.forEach((meal, idx) => {
                 const mKcal = Number(meal.kcal) || 0;
                 const mProt = Number(meal.protein) || 0;
                 totalCals += mKcal;
                 totalProtein += mProt;
-
                 const isChecked = todayLog.completedMeals.includes(meal.id);
-                if (isChecked) {
-                    doneCals += mKcal;
-                    doneProtein += mProt;
-                }
+                if (isChecked) { doneCals += mKcal; doneProtein += mProt; }
 
                 const div = document.createElement('div');
                 div.className = `flex items-stretch bg-darkcard border ${isChecked ? 'border-brand-500/40 bg-emerald-950/10' : 'border-darkborder'} rounded-2xl overflow-hidden transition-all`;
 
                 const checkArea = document.createElement('div');
                 checkArea.className = `w-14 flex items-center justify-center cursor-pointer transition-colors active:opacity-70 shrink-0 ${isChecked ? 'bg-brand-500/20 text-brand-400' : 'bg-darkbg text-slate-500 border-r border-darkborder'}`;
-                checkArea.innerHTML = `<div class="meal-check w-7 h-7 rounded-full border-2 flex items-center justify-center ${isChecked ? 'checked-state border-brand-500' : 'border-slate-500'}">
-                    ${isChecked ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
-                </div>`;
+                checkArea.innerHTML = `<div class="meal-check w-7 h-7 rounded-full border-2 flex items-center justify-center ${isChecked ? 'checked-state border-brand-500' : 'border-slate-500'}">${isChecked ? '<i class="fa-solid fa-check text-xs"></i>' : ''}</div>`;
                 checkArea.onclick = () => toggleMealCheck(meal.id);
 
                 const infoArea = document.createElement('div');
@@ -1899,17 +2026,15 @@ Zubereitung:
                         <span class="text-[10px] font-bold text-slate-300 bg-darkbg px-2 py-0.5 rounded border border-darkborder shrink-0">${mKcal} kcal</span>
                     </div>
                     <p class="text-xs text-slate-400 leading-snug ${isChecked ? 'opacity-50' : ''}">${meal.desc}</p>
-                    <p class="text-[10px] font-semibold text-brand-400 mt-1">${mProt}g Protein</p>
-                `;
+                    <p class="text-[10px] font-semibold text-brand-400 mt-1">${mProt}g Protein</p>`;
 
                 div.appendChild(checkArea);
                 div.appendChild(infoArea);
                 container.appendChild(div);
             });
 
-            document.getElementById('nutrition-total-cals').innerHTML = `${totalCals.toLocaleString('de-DE')} <span class="text-xs font-medium text-slate-400">kcal</span>`;
+            document.getElementById('nutrition-total-cals').innerHTML = `${totalCals.toLocaleString('en-US')} <span class="text-xs font-medium text-slate-400">kcal</span>`;
             document.getElementById('nutrition-total-protein').innerHTML = `${totalProtein}g <span class="text-[10px] font-normal text-slate-400">Protein</span>`;
-
             const pct = totalCals === 0 ? 0 : Math.min(100, Math.round((doneCals / totalCals) * 100));
             document.getElementById('nutrition-progress-bar').style.width = `${pct}%`;
             document.getElementById('nutrition-progress-text').innerText = `${doneCals} / ${totalCals} kcal`;
@@ -1924,13 +2049,15 @@ Zubereitung:
             if (idx > -1) todayLog.completedMeals.splice(idx, 1);
             else todayLog.completedMeals.push(mealId);
             saveLocalCache();
-            markLocalDirty();
+            markDirty();
             renderNutritionTab();
             renderDashboard();
             renderCalendar();
         }
 
-        // --- RECIPE MODAL ---
+        // =========================================================================
+        // RECIPE MODAL
+        // =========================================================================
         function openRecipeModal(mealId) {
             const meal = db.meals.find(m => m.id === mealId);
             if (!meal) return;
@@ -1939,10 +2066,7 @@ Zubereitung:
             const modal = document.getElementById('recipe-modal');
             const content = document.getElementById('recipe-modal-content');
             modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                content.classList.remove('scale-95');
-            }, 10);
+            setTimeout(() => { modal.classList.remove('opacity-0'); content.classList.remove('scale-95'); }, 10);
         }
 
         function closeRecipeModal() {
@@ -1953,7 +2077,9 @@ Zubereitung:
             setTimeout(() => modal.classList.add('hidden'), 180);
         }
 
-        // --- SETTINGS & CUSTOMIZATION ENGINE ---
+        // =========================================================================
+        // SETTINGS MODAL
+        // =========================================================================
         function openSettingsModal(initialTab = 'splits') {
             document.getElementById('settings-modal').classList.remove('hidden');
             switchSettingsTab(initialTab);
@@ -1981,164 +2107,195 @@ Zubereitung:
             else if (tab === 'exercises') renderSettingsExercises();
             else if (tab === 'meals') renderSettingsMeals();
             else if (tab === 'groceries') renderSettingsGroceries();
-            else if (tab === 'data') renderSettingsData();
+            else if (tab === 'sync') renderSettingsSync();
         }
 
-        // A. Splits Builder
+        // A. Splits (Weekly & Bi-Weekly)
         function renderSettingsSplits() {
             const body = document.getElementById('settings-body');
             let html = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
-                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-plus-circle text-brand-400 mr-1.5"></i>Neuen Split erstellen</h3>
-                    <div class="flex gap-2">
-                        <input type="text" id="new-split-name" placeholder="z. B. Push Pull Legs (6 Tage)" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
-                        <button onclick="createNewSplit()" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Erstellen</button>
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-plus-circle text-brand-400 mr-1.5"></i>Create Split</h3>
+                    <div class="space-y-2">
+                        <input type="text" id="new-split-name" placeholder="e.g. Upper/Lower Bi-Weekly" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                        <div class="flex gap-2">
+                            <select id="new-split-cadence" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                                <option value="weekly">Weekly (7 days)</option>
+                                <option value="biweekly" selected>Bi-Weekly (Week 1 / Week 2)</option>
+                            </select>
+                            <button onclick="createNewSplit()" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Create</button>
+                        </div>
                     </div>
                 </div>
             `;
 
             db.splits.forEach(split => {
                 const isActive = split.id === db.activeSplitId;
+                const biweekly = isBiWeeklySplit(split);
+                const schedule = normalizeSchedule(split);
+
                 html += `
                     <div class="bg-darkcard border ${isActive ? 'border-brand-500' : 'border-darkborder'} rounded-3xl p-4 space-y-3.5">
-                        <div class="flex justify-between items-center border-b border-darkborder/60 pb-2.5">
-                            <div class="flex items-center gap-2">
-                                <h4 class="font-extrabold text-sm text-white">${split.name}</h4>
-                                ${isActive ? '<span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-400 border border-brand-500/30">Aktiv</span>' : ''}
+                        <div class="flex justify-between items-center border-b border-darkborder/60 pb-2.5 gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h4 class="font-extrabold text-sm text-white truncate">${split.name}</h4>
+                                    ${isActive ? '<span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-400 border border-brand-500/30">Active</span>' : ''}
+                                </div>
+                                <p class="text-[10px] text-slate-400">${biweekly ? 'Bi-weekly (14-day repeating)' : 'Weekly (7-day repeating)'}</p>
                             </div>
-                            <div class="flex items-center gap-1.5">
-                                ${!isActive ? `<button onclick="setActiveSplit('${split.id}')" class="px-2.5 py-1 rounded-lg bg-brand-500/15 text-brand-400 text-[11px] font-bold border border-brand-500/30">Aktivieren</button>` : ''}
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button onclick="toggleSplitCadence('${split.id}')" class="px-2 py-1 rounded-lg bg-darkbg border border-darkborder text-slate-300 text-[10px] font-bold">
+                                    ${biweekly ? '1W' : '2W'}
+                                </button>
+                                ${!isActive ? `<button onclick="setActiveSplit('${split.id}')" class="px-2.5 py-1 rounded-lg bg-brand-500/15 text-brand-400 text-[11px] font-bold border border-brand-500/30">Activate</button>` : ''}
                                 ${db.splits.length > 1 ? `<button onclick="deleteSplit('${split.id}')" class="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>` : ''}
                             </div>
                         </div>
-
-                        <div class="space-y-2">
-                            ${DAY_NAMES_MON_FIRST.map((dayName, dIdx) => {
-                                const assignedTplId = split.schedule[dIdx] || '';
-                                return `
-                                    <div class="flex items-center justify-between gap-2 bg-darkbg px-3 py-2 rounded-xl border border-darkborder/70">
-                                        <span class="text-xs font-bold text-slate-300 w-24">${dayName}</span>
-                                        <select onchange="updateSplitDay('${split.id}', ${dIdx}, this.value)" class="flex-1 bg-darkcard border border-darkborder rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand-500">
-                                            <option value="" ${assignedTplId === '' ? 'selected' : ''}>Rest Day (Frei)</option>
-                                            ${db.workoutTemplates.map(t => `<option value="${t.id}" ${assignedTplId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
-                                        </select>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
                 `;
+
+                const weeks = biweekly ? [0, 1] : [0];
+                weeks.forEach(wIdx => {
+                    if (biweekly) {
+                        html += `<p class="text-[10px] font-bold uppercase tracking-wider text-brand-400 pt-1">Week ${wIdx + 1} (${wIdx === 0 ? 'A' : 'B'})</p>`;
+                    }
+                    html += `<div class="space-y-2">`;
+                    DAY_NAMES.forEach((dayName, dIdx) => {
+                        const slotIdx = wIdx * 7 + dIdx;
+                        const assignedTplId = schedule[slotIdx] || '';
+                        html += `
+                            <div class="flex items-center justify-between gap-2 bg-darkbg px-3 py-2 rounded-xl border border-darkborder/70">
+                                <span class="text-xs font-bold text-slate-300 w-24">${dayName}</span>
+                                <select onchange="updateSplitSlot('${split.id}', ${slotIdx}, this.value)" class="flex-1 bg-darkcard border border-darkborder rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand-500">
+                                    <option value="" ${assignedTplId === '' ? 'selected' : ''}>Rest Day</option>
+                                    ${db.workoutTemplates.map(t => `<option value="${t.id}" ${assignedTplId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+                                </select>
+                            </div>`;
+                    });
+                    html += `</div>`;
+                });
+
+                html += `</div>`;
             });
 
             body.innerHTML = html;
         }
 
         function createNewSplit() {
-            const input = document.getElementById('new-split-name');
-            const name = input.value.trim();
+            const name = document.getElementById('new-split-name').value.trim();
+            const cadence = document.getElementById('new-split-cadence').value;
             if (!name) return;
-            const newSplit = {
+            const len = cadence === 'biweekly' ? 14 : 7;
+            const split = {
                 id: generateId('split'),
                 name,
-                schedule: [null, null, null, null, null, null, null]
+                cadence,
+                schedule: Array(len).fill(null)
             };
-            db.splits.push(newSplit);
-            db.activeSplitId = newSplit.id;
+            db.splits.push(split);
+            db.activeSplitId = split.id;
             saveLocalCache();
-            markLocalDirty();
+            markDirty();
+            renderSettingsSplits();
+        }
+
+        function toggleSplitCadence(splitId) {
+            const split = db.splits.find(s => s.id === splitId);
+            if (!split) return;
+            if (isBiWeeklySplit(split)) {
+                split.cadence = 'weekly';
+                split.schedule = split.schedule.slice(0, 7);
+            } else {
+                split.cadence = 'biweekly';
+                const base = split.schedule.slice(0, 7);
+                while (base.length < 7) base.push(null);
+                split.schedule = [...base, ...base];
+            }
+            saveLocalCache();
+            markDirty();
             renderSettingsSplits();
         }
 
         function setActiveSplit(splitId) {
             db.activeSplitId = splitId;
-            const todayLog = getLogForDate(todayISO);
+            db.lockedDaySlot = null;
             const split = getActiveSplit();
-            todayLog.splitId = split.id;
-            todayLog.templateId = split.schedule[todayMonIdx];
+            const eff = getEffectiveTodaySlot(split);
+            const tpl = getTemplateForSlot(eff.dayIdx, eff.weekIdx, split);
+            const log = getLogForDate(todayISO);
+            log.splitId = split.id;
+            log.templateId = tpl ? tpl.id : null;
             saveLocalCache();
-            markLocalDirty();
+            markDirty();
             renderSettingsSplits();
         }
 
         function deleteSplit(splitId) {
-            if (!confirm('Diesen Split wirklich löschen?')) return;
+            if (!confirm('Delete this split?')) return;
             db.splits = db.splits.filter(s => s.id !== splitId);
-            if (db.activeSplitId === splitId && db.splits.length > 0) {
-                db.activeSplitId = db.splits[0].id;
-            }
+            if (db.activeSplitId === splitId && db.splits.length > 0) db.activeSplitId = db.splits[0].id;
             saveLocalCache();
-            markLocalDirty('deletedSplits', splitId);
+            markDirty('deletedSplits', splitId);
             renderSettingsSplits();
         }
 
-        function updateSplitDay(splitId, dayIdx, tplId) {
+        function updateSplitSlot(splitId, slotIdx, tplId) {
             const split = db.splits.find(s => s.id === splitId);
             if (!split) return;
-            split.schedule[dayIdx] = tplId === '' ? null : tplId;
-            if (split.id === db.activeSplitId && dayIdx === todayMonIdx) {
-                const todayLog = getLogForDate(todayISO);
-                todayLog.templateId = split.schedule[dayIdx];
-            }
+            normalizeSchedule(split);
+            split.schedule[slotIdx] = tplId === '' ? null : tplId;
             saveLocalCache();
-            markLocalDirty();
+            markDirty();
         }
 
-        // B. Workout Templates
+        // B. Templates
         function renderSettingsTemplates() {
             const body = document.getElementById('settings-body');
             let html = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
-                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-calendar-plus text-brand-400 mr-1.5"></i>Neuen Trainingstag anlegen</h3>
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-calendar-plus text-brand-400 mr-1.5"></i>New Workout Day</h3>
                     <div class="space-y-2">
-                        <input type="text" id="new-tpl-name" placeholder="Name (z. B. Push 1)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
+                        <input type="text" id="new-tpl-name" placeholder="Name (e.g. Abs & Arms)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
                         <div class="flex gap-2">
-                            <input type="text" id="new-tpl-desc" placeholder="Fokus (optional)" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
-                            <button onclick="createWorkoutTemplate()" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Anlegen</button>
+                            <input type="text" id="new-tpl-desc" placeholder="Focus (optional)" class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <button onclick="createWorkoutTemplate()" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Add</button>
                         </div>
                     </div>
                 </div>
             `;
 
             db.workoutTemplates.forEach(tpl => {
-                const linkedExercises = getTemplateExercises(tpl);
+                const linked = getTemplateExercises(tpl);
                 html += `
                     <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
                         <div class="flex justify-between items-start border-b border-darkborder/60 pb-2.5">
                             <div>
                                 <h4 class="font-extrabold text-sm text-white">${tpl.name}</h4>
-                                <p class="text-[11px] text-slate-400">${tpl.description || 'Trainingseinheit'}</p>
+                                <p class="text-[11px] text-slate-400">${tpl.description || 'Workout day'}</p>
                             </div>
                             <button onclick="deleteWorkoutTemplate('${tpl.id}')" class="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>
                         </div>
-
                         <div class="space-y-2">
-                            ${linkedExercises.length === 0 ? '<p class="text-[11px] text-slate-500 italic">Noch keine Übungen hinzugefügt.</p>' : ''}
-                            ${linkedExercises.map((ex, idx) => `
+                            ${linked.length === 0 ? '<p class="text-[11px] text-slate-500 italic">No exercises yet.</p>' : ''}
+                            ${linked.map((ex, idx) => `
                                 <div class="flex items-center justify-between gap-2 bg-darkbg p-2.5 rounded-xl border border-darkborder/70">
-                                    <div class="flex-1 min-w-0">
+                                    <div class="min-w-0">
                                         <p class="text-xs font-bold text-white truncate">${idx + 1}. ${ex.name}</p>
-                                        <p class="text-[10px] text-slate-400">${ex.weight} kg · ${ex.sets} Sätze · ${ex.reps} Reps</p>
+                                        <p class="text-[10px] text-slate-400">${ex.weight} kg · ${ex.sets} sets · ${ex.reps} reps</p>
                                     </div>
                                     <button onclick="unlinkExerciseFromTemplate('${tpl.id}', '${ex.id}')" class="text-slate-500 hover:text-red-400 px-2 py-1 text-xs"><i class="fa-solid fa-xmark"></i></button>
-                                </div>
-                            `).join('')}
+                                </div>`).join('')}
                         </div>
-
                         <div class="pt-2 border-t border-darkborder/40 space-y-2">
-                            <p class="text-[10px] font-bold uppercase text-brand-400"><i class="fa-solid fa-magnifying-glass mr-1"></i>Übung suchen & hinzufügen</p>
-                            <div class="relative">
-                                <input type="text"
-                                       id="search-ex-input-${tpl.id}"
-                                       onfocus="filterTemplateExerciseSuggestions('${tpl.id}')"
-                                       oninput="filterTemplateExerciseSuggestions('${tpl.id}')"
-                                       placeholder="Übung tippen..."
-                                       autocomplete="off"
-                                       class="w-full bg-darkbg border border-darkborder focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white outline-none">
-                                <div id="search-ex-results-${tpl.id}" class="mt-1.5 space-y-1 max-h-44 overflow-y-auto"></div>
-                            </div>
+                            <input type="text" id="search-ex-input-${tpl.id}"
+                                   onfocus="filterTemplateExerciseSuggestions('${tpl.id}')"
+                                   oninput="filterTemplateExerciseSuggestions('${tpl.id}')"
+                                   placeholder="Search or create exercise..."
+                                   autocomplete="off"
+                                   class="w-full bg-darkbg border border-darkborder focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <div id="search-ex-results-${tpl.id}" class="space-y-1 max-h-44 overflow-y-auto"></div>
                         </div>
-                    </div>
-                `;
+                    </div>`;
             });
 
             body.innerHTML = html;
@@ -2152,53 +2309,35 @@ Zubereitung:
 
             const query = input.value.trim().toLowerCase();
             const available = db.exercises.filter(e => !tpl.exerciseIds.includes(e.id));
-            const prefixMatches = available.filter(e => e.name.toLowerCase().startsWith(query));
-            const substringMatches = query
-                ? available.filter(e => !e.name.toLowerCase().startsWith(query) && e.name.toLowerCase().includes(query))
-                : [];
-            const matches = [...prefixMatches, ...substringMatches];
+            const matches = available.filter(e => !query || e.name.toLowerCase().includes(query));
 
-            let html = '';
-            matches.slice(0, 8).forEach(ex => {
-                html += `
-                    <button type="button" onclick="addExerciseToTemplateById('${tplId}', '${ex.id}')"
-                            class="w-full flex items-center justify-between bg-darkbg/90 hover:bg-brand-500/15 border border-darkborder hover:border-brand-500/50 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.99]">
-                        <div>
-                            <p class="text-xs font-bold text-white">${ex.name}</p>
-                            <p class="text-[10px] text-slate-400 font-mono">${ex.weight} kg · ${ex.sets} × ${ex.reps}</p>
-                        </div>
-                        <span class="text-[11px] font-bold text-brand-400 flex items-center gap-1"><i class="fa-solid fa-plus"></i> Add</span>
-                    </button>
-                `;
-            });
+            let html = matches.slice(0, 8).map(ex => `
+                <button type="button" onclick="addExerciseToTemplateById('${tplId}', '${ex.id}')"
+                        class="w-full flex items-center justify-between bg-darkbg/90 hover:bg-brand-500/15 border border-darkborder rounded-xl px-3 py-2 text-left">
+                    <div>
+                        <p class="text-xs font-bold text-white">${ex.name}</p>
+                        <p class="text-[10px] text-slate-400 font-mono">${ex.weight} kg · ${ex.sets} × ${ex.reps}</p>
+                    </div>
+                    <span class="text-[11px] font-bold text-brand-400">+ Add</span>
+                </button>`).join('');
 
-            const exactExists = db.exercises.some(e => e.name.toLowerCase() === query);
-            if (query.length > 0 && !exactExists) {
-                const displayLabel = input.value.trim().replace(/"/g, '&quot;');
+            if (query && !db.exercises.some(e => e.name.toLowerCase() === query)) {
+                const safeLabel = input.value.trim().replace(/"/g, '&quot;');
                 html += `
                     <button type="button" onclick="quickCreateAndAddExercise('${tplId}')"
-                            class="w-full flex items-center justify-between bg-brand-600/20 hover:bg-brand-600/30 border border-brand-500/40 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.99]">
-                        <div>
-                            <p class="text-xs font-bold text-brand-400">+ "${displayLabel}" neu anlegen</p>
-                            <p class="text-[10px] text-slate-300">Wird lokal gespeichert & bei Netz gesynct</p>
-                        </div>
+                            class="w-full flex items-center justify-between bg-brand-600/20 border border-brand-500/40 rounded-xl px-3 py-2 text-left">
+                        <span class="text-xs font-bold text-brand-400">+ Create "${safeLabel}"</span>
                         <i class="fa-solid fa-circle-plus text-brand-400 text-sm"></i>
-                    </button>
-                `;
+                    </button>`;
             }
-
             box.innerHTML = html;
         }
 
         function addExerciseToTemplateById(tplId, exId) {
             const tpl = getTemplateById(tplId);
-            if (!tpl) return;
-            if (!tpl.exerciseIds.includes(exId)) {
-                tpl.exerciseIds.push(exId);
-                saveLocalCache();
-                markLocalDirty();
-            }
-            renderSettingsTemplates();
+            if (!tpl || tpl.exerciseIds.includes(exId)) return;
+            tpl.exerciseIds.push(exId);
+            saveLocalCache(); markDirty(); renderSettingsTemplates();
         }
 
         function quickCreateAndAddExercise(tplId) {
@@ -2207,89 +2346,53 @@ Zubereitung:
             if (!tpl || !input) return;
             const name = input.value.trim();
             if (!name) return;
-
-            let existing = db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
-            if (!existing) {
-                existing = {
-                    id: generateId('ex'),
-                    name,
-                    weight: 20,
-                    sets: 3,
-                    reps: 10
-                };
-                db.exercises.push(existing);
-            }
-
-            if (!tpl.exerciseIds.includes(existing.id)) {
-                tpl.exerciseIds.push(existing.id);
-            }
-            saveLocalCache();
-            markLocalDirty();
-            renderSettingsTemplates();
+            const ex = { id: generateId('ex'), name, weight: 20, sets: 3, reps: 10 };
+            db.exercises.push(ex);
+            tpl.exerciseIds.push(ex.id);
+            saveLocalCache(); markDirty(); renderSettingsTemplates();
         }
 
         function createWorkoutTemplate() {
             const name = document.getElementById('new-tpl-name').value.trim();
             const desc = document.getElementById('new-tpl-desc').value.trim();
             if (!name) return;
-            const newTpl = {
-                id: generateId('tpl'),
-                name,
-                description: desc,
-                exerciseIds: []
-            };
-            db.workoutTemplates.push(newTpl);
-            saveLocalCache();
-            markLocalDirty();
-            renderSettingsTemplates();
+            db.workoutTemplates.push({ id: generateId('tpl'), name, description: desc, exerciseIds: [] });
+            saveLocalCache(); markDirty(); renderSettingsTemplates();
         }
 
         function deleteWorkoutTemplate(tplId) {
-            if (!confirm('Dieses Workout-Template löschen?')) return;
+            if (!confirm('Delete this workout day?')) return;
             db.workoutTemplates = db.workoutTemplates.filter(t => t.id !== tplId);
-            db.splits.forEach(s => {
-                s.schedule = s.schedule.map(id => id === tplId ? null : id);
-            });
-            saveLocalCache();
-            markLocalDirty('deletedTemplates', tplId);
-            renderSettingsTemplates();
+            db.splits.forEach(s => { s.schedule = s.schedule.map(id => id === tplId ? null : id); });
+            saveLocalCache(); markDirty('deletedTemplates', tplId); renderSettingsTemplates();
         }
 
         function unlinkExerciseFromTemplate(tplId, exId) {
             const tpl = getTemplateById(tplId);
             if (!tpl) return;
             tpl.exerciseIds = tpl.exerciseIds.filter(id => id !== exId);
-            saveLocalCache();
-            markLocalDirty();
-            renderSettingsTemplates();
+            saveLocalCache(); markDirty(); renderSettingsTemplates();
         }
 
-        // C. Master Exercises Database View
+        // C. Exercises
         function renderSettingsExercises() {
             const body = document.getElementById('settings-body');
-            let html = `
+            body.innerHTML = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
-                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-database text-brand-400 mr-1.5"></i>Neue Übung anlegen</h3>
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-database text-brand-400 mr-1.5"></i>New Exercise</h3>
                     <div class="grid grid-cols-12 gap-1.5">
                         <input type="text" id="master-ex-name" placeholder="Name" class="col-span-5 bg-darkbg border border-darkborder rounded-xl px-2.5 py-2 text-xs text-white outline-none">
                         <input type="number" id="master-ex-weight" placeholder="kg" value="25" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
-                        <input type="number" id="master-ex-sets" placeholder="Sätze" value="3" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
+                        <input type="number" id="master-ex-sets" placeholder="Sets" value="3" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
                         <input type="number" id="master-ex-reps" placeholder="Reps" value="10" class="col-span-2 bg-darkbg border border-darkborder rounded-xl px-1.5 py-2 text-xs text-center text-white outline-none">
-                        <button onclick="createMasterExerciseDirect()" class="col-span-1 bg-brand-600 text-white rounded-xl font-bold text-xs flex items-center justify-center active:scale-95"><i class="fa-solid fa-plus"></i></button>
+                        <button onclick="createMasterExerciseDirect()" class="col-span-1 bg-brand-600 text-white rounded-xl font-bold text-xs flex items-center justify-center"><i class="fa-solid fa-plus"></i></button>
                     </div>
                 </div>
-
                 <div class="space-y-2.5">
-                    <h4 class="text-xs font-bold uppercase text-slate-400 px-1">Übungs-Datenbank (${db.exercises.length} Einträge)</h4>
                     ${db.exercises.map(ex => `
                         <div class="bg-darkcard border border-darkborder rounded-2xl p-3 space-y-2">
                             <div class="flex justify-between items-center">
-                                <div class="flex items-center gap-2">
-                                    <span class="font-bold text-xs text-white">${ex.name}</span>
-                                    <button onclick="openExerciseHistoryModal('${ex.id}')" class="text-[10px] text-brand-400 hover:underline flex items-center gap-1">
-                                        <i class="fa-solid fa-clock-rotate-left"></i> Historie
-                                    </button>
-                                </div>
+                                <span class="font-bold text-xs text-white">${ex.name}</span>
                                 <button onclick="deleteMasterExercise('${ex.id}')" class="text-slate-500 hover:text-red-400 text-xs px-1.5"><i class="fa-solid fa-trash"></i></button>
                             </div>
                             <div class="grid grid-cols-3 gap-2">
@@ -2298,7 +2401,7 @@ Zubereitung:
                                     <input type="number" step="0.5" value="${ex.weight}" onchange="updateMasterExercise('${ex.id}', 'weight', this.value)" class="w-12 bg-transparent text-right text-brand-400 font-mono text-xs font-bold outline-none">
                                 </div>
                                 <div class="bg-darkbg border border-darkborder rounded-lg px-2 py-1 flex items-center justify-between">
-                                    <span class="text-[9px] text-slate-500 font-bold">SÄTZE</span>
+                                    <span class="text-[9px] text-slate-500 font-bold">SETS</span>
                                     <input type="number" min="1" max="10" value="${ex.sets}" onchange="updateMasterExercise('${ex.id}', 'sets', this.value)" class="w-10 bg-transparent text-right text-white font-mono text-xs font-bold outline-none">
                                 </div>
                                 <div class="bg-darkbg border border-darkborder rounded-lg px-2 py-1 flex items-center justify-between">
@@ -2306,65 +2409,50 @@ Zubereitung:
                                     <input type="number" min="1" max="100" value="${ex.reps}" onchange="updateMasterExercise('${ex.id}', 'reps', this.value)" class="w-10 bg-transparent text-right text-amber-400 font-mono text-xs font-bold outline-none">
                                 </div>
                             </div>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
-            body.innerHTML = html;
+                        </div>`).join('')}
+                </div>`;
         }
 
         function createMasterExerciseDirect() {
             const name = document.getElementById('master-ex-name').value.trim();
-            const weight = parseFloat(document.getElementById('master-ex-weight').value) || 0;
-            const sets = parseInt(document.getElementById('master-ex-sets').value, 10) || 3;
-            const reps = parseInt(document.getElementById('master-ex-reps').value, 10) || 10;
             if (!name) return;
-
-            const newEx = {
+            const ex = {
                 id: generateId('ex'),
                 name,
-                weight,
-                sets: Math.max(1, Math.min(10, sets)),
-                reps: Math.max(1, Math.min(100, reps))
+                weight: parseFloat(document.getElementById('master-ex-weight').value) || 0,
+                sets: parseInt(document.getElementById('master-ex-sets').value, 10) || 3,
+                reps: parseInt(document.getElementById('master-ex-reps').value, 10) || 10
             };
-            db.exercises.push(newEx);
-            recordExerciseHistorySnapshot(newEx);
-            saveLocalCache();
-            markLocalDirty();
-            renderSettingsExercises();
+            db.exercises.push(ex);
+            recordExerciseHistorySnapshot(ex);
+            saveLocalCache(); markDirty(); renderSettingsExercises();
         }
 
         function deleteMasterExercise(exId) {
-            if (!confirm('Diese Übung komplett aus der Datenbank löschen?')) return;
+            if (!confirm('Delete this exercise?')) return;
             db.exercises = db.exercises.filter(e => e.id !== exId);
-            db.workoutTemplates.forEach(t => {
-                t.exerciseIds = t.exerciseIds.filter(id => id !== exId);
-            });
-            saveLocalCache();
-            markLocalDirty('deletedExercises', exId);
-            renderSettingsExercises();
+            db.workoutTemplates.forEach(t => { t.exerciseIds = t.exerciseIds.filter(id => id !== exId); });
+            saveLocalCache(); markDirty('deletedExercises', exId); renderSettingsExercises();
         }
 
-        // D. Meals Editor
+        // D. Meals
         function renderSettingsMeals() {
             const body = document.getElementById('settings-body');
-            let html = `
+            body.innerHTML = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
-                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-utensils text-amber-400 mr-1.5"></i>Neue Mahlzeit hinzufügen</h3>
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-utensils text-amber-400 mr-1.5"></i>Add Meal</h3>
                     <div class="space-y-2">
-                        <input type="text" id="new-meal-title" placeholder="Titel" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
-                        <input type="text" id="new-meal-desc" placeholder="Kurzbeschreibung" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <input type="text" id="new-meal-title" placeholder="Title" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <input type="text" id="new-meal-desc" placeholder="Description" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
                         <div class="grid grid-cols-2 gap-2">
-                            <input type="number" id="new-meal-kcal" placeholder="Kalorien (kcal)" class="bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <input type="number" id="new-meal-kcal" placeholder="Calories (kcal)" class="bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
                             <input type="number" id="new-meal-prot" placeholder="Protein (g)" class="bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
                         </div>
-                        <textarea id="new-meal-recipe" rows="2" placeholder="Rezept (optional)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
-                        <button onclick="addNewMeal()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">Mahlzeit speichern</button>
+                        <textarea id="new-meal-recipe" rows="2" placeholder="Recipe (optional)" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
+                        <button onclick="addNewMeal()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white font-bold text-xs">Save Meal</button>
                     </div>
                 </div>
-
                 <div class="space-y-2.5">
-                    <h4 class="text-xs font-bold uppercase text-slate-400 px-1">Aktuelle Mahlzeiten (${db.meals.length})</h4>
                     ${db.meals.map((m, idx) => `
                         <div class="bg-darkcard border border-darkborder rounded-2xl p-3.5 flex justify-between items-start gap-2">
                             <div class="min-w-0">
@@ -2373,162 +2461,124 @@ Zubereitung:
                                 <p class="text-[10px] font-bold text-brand-400 mt-1">${m.kcal} kcal · ${m.protein}g Protein</p>
                             </div>
                             <button onclick="deleteMeal('${m.id}')" class="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-trash"></i></button>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
-            body.innerHTML = html;
+                        </div>`).join('')}
+                </div>`;
         }
 
         function addNewMeal() {
             const title = document.getElementById('new-meal-title').value.trim();
-            const desc = document.getElementById('new-meal-desc').value.trim();
+            if (!title) return;
             const kcal = parseInt(document.getElementById('new-meal-kcal').value, 10) || 0;
             const protein = parseInt(document.getElementById('new-meal-prot').value, 10) || 0;
-            const recipe = document.getElementById('new-meal-recipe').value.trim();
-            if (!title) return;
-
-            const newMeal = {
+            db.meals.push({
                 id: generateId('meal'),
                 title,
-                desc: desc || `${kcal} kcal · ${protein}g Protein`,
+                desc: document.getElementById('new-meal-desc').value.trim() || `${kcal} kcal · ${protein}g Protein`,
                 kcal,
                 protein,
-                recipe
-            };
-            db.meals.push(newMeal);
-            saveLocalCache();
-            markLocalDirty();
-            renderSettingsMeals();
+                recipe: document.getElementById('new-meal-recipe').value.trim()
+            });
+            saveLocalCache(); markDirty(); renderSettingsMeals();
         }
 
         function deleteMeal(mealId) {
-            if (!confirm('Diese Mahlzeit wirklich entfernen?')) return;
+            if (!confirm('Remove this meal?')) return;
             db.meals = db.meals.filter(m => m.id !== mealId);
-            saveLocalCache();
-            markLocalDirty('deletedMeals', mealId);
-            renderSettingsMeals();
+            saveLocalCache(); markDirty('deletedMeals', mealId); renderSettingsMeals();
         }
 
-        // E. Groceries Editor
+        // E. Groceries
         function renderSettingsGroceries() {
             const body = document.getElementById('settings-body');
-            const lists = ['montag', 'freitag', 'vorrat'];
-            let html = `<div class="space-y-4">`;
-            lists.forEach(key => {
+            body.innerHTML = ['monday', 'friday', 'pantry'].map(key => {
                 const list = db.groceries[key];
-                html += `
+                return `
                     <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
-                        <h4 class="font-bold text-sm text-white flex items-center gap-2">
-                            <i class="fa-solid fa-basket-shopping text-brand-400 text-xs"></i>
-                            <span>${list.title}</span>
-                        </h4>
+                        <h4 class="font-bold text-sm text-white">${list.title}</h4>
                         <div class="space-y-1.5">
                             ${list.items.map(item => `
                                 <div class="flex justify-between items-center bg-darkbg px-3 py-2 rounded-xl border border-darkborder/70 text-xs text-slate-200">
                                     <span>${item.label}</span>
                                     <button onclick="removeGroceryItem('${key}', '${item.id}')" class="text-slate-500 hover:text-red-400 px-1"><i class="fa-solid fa-xmark"></i></button>
-                                </div>
-                            `).join('')}
+                                </div>`).join('')}
                         </div>
                         <div class="flex gap-2 pt-1">
-                            <input type="text" id="g-add-${key}" placeholder="Neues Produkt..." class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-brand-500">
-                            <button onclick="addGroceryItem('${key}')" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs active:scale-95">+</button>
+                            <input type="text" id="g-add-${key}" placeholder="Add item..." class="flex-1 bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <button onclick="addGroceryItem('${key}')" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white font-bold text-xs">+</button>
                         </div>
-                    </div>
-                `;
-            });
-            html += `</div>`;
-            body.innerHTML = html;
+                    </div>`;
+            }).join('');
         }
 
-        function addGroceryItem(listKey) {
-            const input = document.getElementById(`g-add-${listKey}`);
+        function addGroceryItem(key) {
+            const input = document.getElementById(`g-add-${key}`);
             const label = input.value.trim();
             if (!label) return;
-            const newItem = { id: generateId('gi'), label };
-            db.groceries[listKey].items.push(newItem);
-            saveLocalCache();
-            markLocalDirty();
-            renderSettingsGroceries();
+            db.groceries[key].items.push({ id: generateId('gi'), label });
+            saveLocalCache(); markDirty(); renderSettingsGroceries();
         }
 
-        function removeGroceryItem(listKey, itemId) {
-            db.groceries[listKey].items = db.groceries[listKey].items.filter(i => i.id !== itemId);
-            saveLocalCache();
-            markLocalDirty('deletedGroceries', itemId);
-            renderSettingsGroceries();
+        function removeGroceryItem(key, itemId) {
+            db.groceries[key].items = db.groceries[key].items.filter(i => i.id !== itemId);
+            saveLocalCache(); markDirty('deletedGroceries', itemId); renderSettingsGroceries();
         }
 
-        // F. Offline-First Sync & Backup
-        function renderSettingsData() {
+        // F. Sync & Backup
+        function renderSettingsSync() {
             const body = document.getElementById('settings-body');
-            const currentUrl = getSupabaseUrl();
-            const q = getSyncQueue();
+            const queue = getSyncQueue();
             const isOnline = navigator.onLine;
 
-            let statusHtml = '';
-            if (q.dirty) {
-                statusHtml = `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-clock mr-1"></i>Lokal gespeichert (wartet auf Netz)</span>`;
-            } else if (!isOnline) {
-                statusHtml = `<span class="text-xs font-bold text-slate-400"><i class="fa-solid fa-plane mr-1"></i>Offline (Alles synchron)</span>`;
-            } else if (supabaseConnected) {
-                statusHtml = `<span class="text-xs font-bold text-brand-400"><i class="fa-solid fa-circle-check mr-1"></i>Cloud & Browser synchron</span>`;
-            } else {
-                statusHtml = `<span class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${supabaseLastError || 'Offline'}</span>`;
-            }
+            let statusHtml = queue.dirty
+                ? `<span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-clock mr-1"></i>Pending local changes</span>`
+                : !isOnline
+                    ? `<span class="text-xs font-bold text-slate-400"><i class="fa-solid fa-plane mr-1"></i>Offline</span>`
+                    : supabaseConnected
+                        ? `<span class="text-xs font-bold text-brand-400"><i class="fa-solid fa-circle-check mr-1"></i>Synced</span>`
+                        : `<span class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${supabaseError || 'Offline'}</span>`;
 
             body.innerHTML = `
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
                     <div class="flex justify-between items-center gap-2">
-                        <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-cloud text-brand-400 mr-1.5"></i>Auto-Sync Status</h3>
+                        <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-cloud text-brand-400 mr-1.5"></i>Supabase Sync</h3>
                         ${statusHtml}
                     </div>
-                    <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Alle Haken & Gewichte landen zuerst sicher im Browser. Sobald dein Handy wieder WLAN/Internet hat, werden alle lokalen Änderungen automatisch in die Supabase-Datenbank hochgeladen.
-                    </p>
-                    <div class="space-y-2">
-                        <input type="url" id="sb-url-input" value="${currentUrl}" placeholder="https://dein-projekt.supabase.co" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-brand-500">
-                        <div class="grid grid-cols-2 gap-2">
-                            <button onclick="saveAndTestSupabaseUrl()" class="py-2.5 px-3 rounded-xl bg-brand-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
-                                <i class="fa-solid fa-arrows-rotate"></i> Jetzt Syncen
-                            </button>
-                            <button onclick="forcePushAllToCloud()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
-                                <i class="fa-solid fa-cloud-arrow-up"></i> Lokal → Cloud
-                            </button>
-                        </div>
+                    <input type="url" id="sb-url-input" value="${getSupabaseUrl()}" placeholder="https://your-project.supabase.co" class="w-full bg-darkbg border border-darkborder rounded-xl px-3 py-2 text-xs text-white font-mono outline-none">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="saveAndTestSupabaseUrl()" class="py-2.5 px-3 rounded-xl bg-brand-600 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-arrows-rotate"></i> Sync Now
+                        </button>
+                        <button onclick="forcePushAllToCloud()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Push Local
+                        </button>
                     </div>
                 </div>
-
                 <div class="bg-darkcard border border-darkborder rounded-3xl p-4 space-y-3">
-                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-database text-brand-400 mr-1.5"></i>Backup & Tages-Reset</h3>
+                    <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-database text-brand-400 mr-1.5"></i>Backup & Reset</h3>
                     <div class="grid grid-cols-2 gap-2">
-                        <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
+                        <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-download text-brand-400"></i> JSON Backup
                         </button>
-                        <button onclick="resetTodayProgress()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
-                            <i class="fa-solid fa-rotate-left text-amber-400"></i> Heute Reset
+                        <button onclick="resetTodayProgress()" class="py-2.5 px-3 rounded-xl bg-darkbg border border-darkborder text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left text-amber-400"></i> Reset Today
                         </button>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
         async function saveAndTestSupabaseUrl() {
-            const input = document.getElementById('sb-url-input');
-            const url = input ? input.value.trim() : '';
-            localStorage.setItem(SB_URL_STORAGE_KEY, url);
+            const url = document.getElementById('sb-url-input').value.trim();
+            localStorage.setItem(SUPABASE_URL_STORAGE_KEY, url);
             supabaseClient = null;
             await triggerAutoSync();
-            renderSettingsData();
+            renderSettingsSync();
         }
 
         async function forcePushAllToCloud() {
-            markLocalDirty();
+            markDirty();
             const ok = await triggerAutoSync();
-            if (ok) alert('Alle lokalen Daten erfolgreich nach Supabase hochgeladen!');
-            else alert('Keine Verbindung möglich – Änderungen bleiben lokal gespeichert und werden hochgeladen, sobald wieder Internet da ist.');
-            renderSettingsData();
+            alert(ok ? 'Pushed all local data to Supabase!' : 'Offline — changes stay queued and will sync automatically.');
+            renderSettingsSync();
         }
 
         function exportBackupJSON() {
@@ -2542,18 +2592,18 @@ Zubereitung:
         }
 
         function resetTodayProgress() {
-            if (!confirm('Heutige Haken (Workouts & Essen) zurücksetzen?')) return;
-            const activeSplit = getActiveSplit();
+            if (!confirm('Reset today\'s workout sets and meals?')) return;
+            const split = getActiveSplit();
+            const eff = getEffectiveTodaySlot(split);
+            const tpl = getTemplateForSlot(eff.dayIdx, eff.weekIdx, split);
             db.dailyLogs[todayISO] = {
                 completedMeals: [],
                 completedSets: {},
                 groceryChecks: {},
-                splitId: activeSplit ? activeSplit.id : null,
-                templateId: activeSplit ? activeSplit.schedule[todayMonIdx] : null
+                splitId: split ? split.id : null,
+                templateId: tpl ? tpl.id : null
             };
-            saveLocalCache();
-            markLocalDirty();
-            closeSettingsModal();
+            saveLocalCache(); markDirty(); closeSettingsModal();
         }
 
         window.onload = initApp;
